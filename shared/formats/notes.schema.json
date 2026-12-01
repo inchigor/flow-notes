@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Flow Notes portable note export",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "text", "created_at", "updated_at", "favorite"],
+    "properties": {
+      "id": { "type": "string", "minLength": 1 },
+      "text": { "type": "string", "minLength": 1 },
+      "created_at": { "type": "string", "format": "date-time" },
+      "updated_at": { "type": "string", "format": "date-time" },
+      "favorite": { "enum": [0, 1] },
+      "remind_at": { "type": ["string", "null"], "format": "date-time" }
+    }
+  }
+}

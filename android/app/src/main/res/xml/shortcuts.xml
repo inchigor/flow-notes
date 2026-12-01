@@ -1,0 +1,12 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="capture"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/new_note">
+        <intent
+            android:action="com.flownotes.android.CAPTURE"
+            android:targetPackage="com.flownotes.android"
+            android:targetClass="com.flownotes.android.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,107 +1,43 @@
 # Flow Notes
 
-A local-first notes utility for macOS, built with Tauri.
+Flow Notes is a local-first app for sending quick notes and reminders to yourself. The macOS and Android apps keep their own local SQLite data and exchange notes through [portable JSON files](shared/README.md).
 
-Flow Notes keeps notes on the device. It has no account system, cloud sync,
-analytics, telemetry, or updater configured in the current application code.
+| Platform | Source | Documentation |
+| --- | --- | --- |
+| macOS | [Tauri desktop app](macos/) | [Setup, screenshots and data](docs/macos/README.md) · [Changelog](docs/macos/CHANGELOG.md) · [macOS 1.2.0](https://github.com/inchigor/flow-notes/releases/tag/macos-v1.2.0) |
+| Android | [Kotlin, Compose and Room app](android/) | [Setup, screenshots and data](docs/android/README.md) · [Changelog](docs/android/CHANGELOG.md) · [Android 1.0.0](https://github.com/inchigor/flow-notes/releases/tag/android-v1.0.0) |
 
-## Download
+Both apps support a chronological note stream, search, favorites, reminders, quick capture and manual JSON import/export. Notes stay local. The apps have no account system, background sync or telemetry.
 
-Download the latest macOS installer from [GitHub Releases](https://github.com/inchigor/flow-notes/releases/latest).
-The current release is built for Apple Silicon (arm64).
+Each platform has its own version, tag, and installer in [GitHub Releases](https://github.com/inchigor/flow-notes/releases).
 
-Quit Flow Notes, open the DMG, and drag Flow Notes into Applications. To update,
-replace the existing app. The app identifier and local data location are
-unchanged in version 1.1.0; replacing the app does not require deleting notes
-or settings.
+## Build and test
 
-The release is not signed with Apple Developer ID or notarized. macOS may show
-a security warning when opening it for the first time.
+Run each block from the repository root.
 
-See [CHANGELOG.md](CHANGELOG.md) for release notes.
-
-## Features
-
-- Fast note capture and chronological note stream
-- Search, favorites, inline editing, and deletion
-- Draggable Quick Capture window with a configurable global shortcut
-- Reminders with native notifications
-- Tray menu, background mode, and launch-at-login setting
-- JSON import and export from Settings
-- Automatic local backups
-- Settings for launch behavior, Quick Capture, note text size, and backups
-- Local SQLite storage
-
-## Screenshots
-
-### Notes
-
-![Flow Notes main window](docs/screenshots/main.jpg)
-
-### Note actions and favorites
-
-![Note actions on hover with a selected favorite](docs/screenshots/note-actions.jpg)
-
-### Quick Capture
-
-![Flow Notes Quick Capture](docs/screenshots/quick-capture.jpg)
-
-## Privacy
-
-Notes, settings, and automatic backups are stored locally in the app's macOS
-application-data location. Notes are not sent to a remote service by the
-current application code. Flow Notes has no account system, cloud sync,
-analytics, telemetry, or updater configured.
-
-## Requirements
-
-- macOS
-- Node.js and npm for development
-- Rust toolchain
-- Tauri development prerequisites for macOS
-
-The configured release target is macOS. No Windows or Linux release support is
-claimed here.
-
-## Development
-
-Install dependencies and start the Tauri development workflow:
+**macOS** requires Xcode Command Line Tools, Node.js, npm and Rust.
 
 ```sh
-npm install
-npm run tauri:dev
-```
-
-The project uses Tauri's static frontend workflow with the files in `public/`.
-
-## Build
-
-```sh
-npm run tauri:build
-```
-
-The macOS app bundle is created under
-`src-tauri/target/release/bundle/macos/`, and the DMG under
-`src-tauri/target/release/bundle/dmg/`.
-
-## Data and backups
-
-Flow Notes stores its SQLite database in its macOS application-data location.
-Automatic backups are written locally alongside app data. Notes can also be
-exported to and imported from JSON files through the app.
-
-## Tests
-
-Run the frontend interaction checks with Node.js 18 or later and the Rust
-backend tests:
-
-```sh
+cd macos
+npm ci
 node --test tests/frontend.test.cjs
-cargo test --manifest-path src-tauri/Cargo.toml --locked
+cargo test --release --manifest-path src-tauri/Cargo.toml --locked
+CI=true npm run tauri:build
 ```
 
-The frontend checks use a mock Tauri bridge and do not access app data.
+Find the app and DMG under `macos/src-tauri/target/release/bundle/` when using the default target directory.
 
-## License
+**Android** requires JDK 25 and Android SDK Platform 37. Set `JAVA_HOME` and `ANDROID_HOME`, or open `android/` in Android Studio.
 
-[MIT](LICENSE)
+```sh
+cd android
+./gradlew :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
+```
+
+Find the debug APK under `android/app/build/outputs/apk/debug/`. For on-device tests, use a dedicated emulator with notifications and exact alarms enabled for Flow Notes, then run `./gradlew :app:connectedDebugAndroidTest` from `android/`. Signing keys and local configuration belong outside version control.
+
+## Shared files
+
+[shared/](shared/) documents the existing exchange format and contains synthetic fixtures exercised by both platforms. [docs/](docs/) contains platform guides and screenshots.
+
+[MIT license](LICENSE)

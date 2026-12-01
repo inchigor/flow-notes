@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.FlowNotes" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#141C19</item>
+        <item name="android:colorAccent">#91D3BA</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
+</resources>

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "first",
+    "text": "Проверить список\nReview the list",
+    "created_at": "2029-12-30T09:00:00Z",
+    "updated_at": "2029-12-30T09:00:00Z",
+    "favorite": 1,
+    "remind_at": "2030-01-02T12:00:00+03:00"
+  },
+  {
+    "id": "second",
+    "text": "Earlier alarm",
+    "created_at": "2029-12-31T09:00:00Z",
+    "updated_at": "2029-12-31T09:00:00Z",
+    "favorite": 0,
+    "remind_at": "2029-12-31T12:00:00Z"
+  }
+]
