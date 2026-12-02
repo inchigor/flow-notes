@@ -86,3 +86,24 @@ each distribution signature. External Testing grants with this scope expire
 after seven days. [OAuth policy](https://developers.google.com/identity/protocols/oauth2/policies)
 · [Branding](https://support.google.com/cloud/answer/15549049)
 · [Audience](https://support.google.com/cloud/answer/15549945)
+
+## Background authorization after reboot and token expiry
+
+On the isolated Android emulator with the test account already authorized, run
+the opt-in WorkManager probe. It does one scoped Drive request per stage and
+writes no Drive objects.
+
+```sh
+adb -s SERIAL shell am instrument -w \
+  -e class com.flownotes.syncprobe.ExpiryProbeTest \
+  -e liveExpiryProbe true \
+  com.flownotes.syncprobe.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Open the probe once and send it to the background to resume work after
+instrumentation. Wait for the baseline worker to finish, then reboot this
+emulator. A check scheduled after two minutes verifies the boot count changed
+and the token still has Drive access. The expiry check is scheduled after
+70 minutes. It compares a private SHA-256 digest and checks Drive access
+without clearing the token cache. WorkManager reports each outcome. The
+digest is removed after the expiry check.
