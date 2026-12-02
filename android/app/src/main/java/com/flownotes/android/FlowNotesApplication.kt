@@ -6,12 +6,32 @@ import com.flownotes.android.data.LocalPreferences
 import com.flownotes.android.data.NoteStore
 import com.flownotes.android.data.NotesDatabase
 import com.flownotes.android.reminder.ReminderCoordinator
+import com.flownotes.android.sync.SyncJournal
+import com.flownotes.android.sync.SyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class FlowNotesApplication : Application() {
-    private val database by lazy { Room.databaseBuilder(this, NotesDatabase::class.java, "flow-notes.db").build() }
+    private val database by lazy {
+        Room.databaseBuilder(this, NotesDatabase::class.java, "flow-notes.db")
+            .addCallback(SyncJournal.callback(this)).build()
+    }
+    internal val sync by lazy { SyncManager(this, SyncJournal(database)) }
+
+    override fun onCreate() {
+        super.onCreate()
+        background.launch {
+            try {
+                sync.initialize()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Initialization must not block existing notes and reminders.
+            }
+        }
+    }
     val notes by lazy { NoteStore(database) }
     val preferences by lazy { LocalPreferences(this) }
     val reminders by lazy { ReminderCoordinator(this, database.notes(), preferences) }

@@ -51,12 +51,15 @@ class ReminderCoordinator(
         mutate(listOfNotNull(noteId), operation)
 
     suspend fun <T> mutate(noteIds: Collection<String>, operation: suspend () -> T): T =
+        mutate({ noteIds }, operation)
+
+    suspend fun <T> mutate(cancelledNotes: (T) -> Collection<String>, operation: suspend () -> T): T =
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 val result = operation()
                 withContext(NonCancellable) {
                     try {
-                        noteIds.forEach { notifications.cancel(it, NOTE_NOTIFICATION) }
+                        cancelledNotes(result).forEach { notifications.cancel(it, NOTE_NOTIFICATION) }
                         reconcile()
                     } catch (error: Exception) {
                         // The database mutation is already committed. Keep its result available for Undo.

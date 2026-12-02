@@ -1,0 +1,109 @@
+{
+  "original": {
+    "version": 1,
+    "id": "00000000000000000000000000000001",
+    "noteId": "synthetic-history",
+    "parents": [],
+    "note": {
+      "text": "Original synthetic",
+      "createdMs": 1796112000000,
+      "updatedMs": 1796112000000,
+      "favorite": false,
+      "remindMs": null
+    }
+  },
+  "concurrentEdit": {
+    "version": 1,
+    "id": "00000000000000000000000000000002",
+    "noteId": "synthetic-history",
+    "parents": [
+      "00000000000000000000000000000001"
+    ],
+    "note": {
+      "text": "Edited on Android",
+      "createdMs": 1796112000000,
+      "updatedMs": 1796112000100,
+      "favorite": false,
+      "remindMs": null
+    }
+  },
+  "concurrentFavoriteReminder": {
+    "version": 1,
+    "id": "00000000000000000000000000000003",
+    "noteId": "synthetic-history",
+    "parents": [
+      "00000000000000000000000000000001"
+    ],
+    "note": {
+      "text": "Edited on macOS",
+      "createdMs": 1796112000000,
+      "updatedMs": 1796112000200,
+      "favorite": true,
+      "remindMs": 1796115600000
+    }
+  },
+  "tombstone": {
+    "version": 1,
+    "id": "00000000000000000000000000000004",
+    "noteId": "synthetic-history",
+    "parents": [
+      "00000000000000000000000000000002",
+      "00000000000000000000000000000003"
+    ],
+    "note": null
+  },
+  "undo": {
+    "version": 1,
+    "id": "00000000000000000000000000000005",
+    "noteId": "synthetic-history",
+    "parents": [
+      "00000000000000000000000000000004"
+    ],
+    "note": {
+      "text": "Edited on macOS",
+      "createdMs": 1796112000000,
+      "updatedMs": 1796112000200,
+      "favorite": true,
+      "remindMs": 1796115600000
+    }
+  },
+  "missingParent": {
+    "version": 1,
+    "id": "00000000000000000000000000000008",
+    "noteId": "synthetic-history",
+    "parents": [
+      "00000000000000000000000000000007"
+    ],
+    "note": {
+      "text": "Original synthetic",
+      "createdMs": 1796112000000,
+      "updatedMs": 1796112000000,
+      "favorite": false,
+      "remindMs": null
+    }
+  },
+  "differentNote": {
+    "version": 1,
+    "id": "00000000000000000000000000000009",
+    "noteId": "other-note",
+    "parents": [
+      "00000000000000000000000000000001"
+    ],
+    "note": {
+      "text": "Original synthetic",
+      "createdMs": 1796112000000,
+      "updatedMs": 1796112000000,
+      "favorite": false,
+      "remindMs": null
+    }
+  },
+  "concurrentDelete": {
+    "version": 1,
+    "id": "0000000000000000000000000000000a",
+    "noteId": "synthetic-history",
+    "parents": [
+      "00000000000000000000000000000001"
+    ],
+    "note": null
+  }
+}

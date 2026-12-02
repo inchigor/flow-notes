@@ -189,7 +189,8 @@ body {
   font-size: 12px;
 }
 
-.settings-block input[type="text"] {
+.settings-block input[type="text"],
+.settings-block input[type="password"] {
   width: 100%;
   min-width: 0;
   height: 38px;
@@ -209,7 +210,8 @@ body {
   letter-spacing: 0;
 }
 
-.settings-block input[type="text"]:focus {
+.settings-block input[type="text"]:focus,
+.settings-block input[type="password"]:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 4px var(--focus-soft);
 }
@@ -278,4 +280,19 @@ body {
   color: var(--muted-soft);
   font-size: 12px;
   line-height: 1.35;
+}
+
+
+#syncSettings [hidden] {
+  display: none;
+}
+
+.sync-recovery {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.settings-block #syncJoinKey {
+  background: var(--glass);
 }

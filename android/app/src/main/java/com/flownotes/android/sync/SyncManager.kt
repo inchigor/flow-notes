@@ -1,0 +1,246 @@
+package com.flownotes.android.sync
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.flownotes.android.FlowNotesApplication
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.ClearTokenRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.api.Scope
+import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+private const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+private const val PERIODIC_CHANNEL = "flownotes-drive-sync"
+
+internal enum class SyncSetup { NEW, JOIN, RECONNECT }
+
+internal data class SyncStatus(
+    val linked: Boolean = false,
+    val enabled: Boolean = false,
+    val lastSuccess: Long? = null,
+    val busy: Boolean = false,
+    val error: String? = null,
+)
+
+internal fun syncAuthorization(selectAccount: Boolean = false): AuthorizationRequest = AuthorizationRequest.builder()
+    .setRequestedScopes(listOf(Scope(SCOPE)))
+    .setOptOutIncludingGrantedScopes(true)
+    .apply {
+        if (selectAccount) setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+    }
+    .build()
+
+internal fun AuthorizationResult.syncToken(): String? =
+    if (!hasResolution() && grantedScopes.toSet() == setOf(SCOPE)) accessToken?.takeIf(String::isNotBlank) else null
+
+internal class SyncManager(
+    private val app: FlowNotesApplication,
+    private val journal: SyncJournal,
+) {
+    private val secrets = SyncSecrets(app)
+    private val gate = Mutex()
+    private val mutableStatus = MutableStateFlow(SyncStatus())
+    val status = mutableStatus.asStateFlow()
+
+    suspend fun initialize() = withContext(Dispatchers.IO) {
+        gate.withLock {
+            refreshStatus()
+            if (status.value.enabled) schedule()
+        }
+    }
+
+    suspend fun configure(mode: SyncSetup, recoveryKey: String?, authorization: AuthorizationResult) = action {
+        val token = authorization.syncToken() ?: throw SyncFailure("Grant Drive app data access to continue")
+        val linked = journal.state().vault
+        val vault = when (mode) {
+            SyncSetup.NEW -> {
+                if (linked != null) throw SyncFailure("A vault is already linked")
+                SyncVault.create()
+            }
+            SyncSetup.JOIN -> {
+                if (linked != null) throw SyncFailure("A vault is already linked")
+                runCatching { SyncVault.parse(recoveryKey.orEmpty()) }
+                    .getOrElse { throw SyncFailure("Invalid recovery key") }
+            }
+            SyncSetup.RECONNECT -> secrets.read(linked ?: throw SyncFailure("Set up sync first"))
+        }
+        val drive = SyncDrive(token)
+        if (mode == SyncSetup.NEW) {
+            val marker = vault.marker()
+            drive.upload(vault.prefix + marker.id, vault.encrypt(marker))
+        } else {
+            verifyMarker(drive, vault, drive.list(vault.prefix))
+        }
+        secrets.store(vault)
+        journal.enable(vault.id)
+        schedule()
+        transfer(journal, drive, vault, ::applyNotes)
+    }
+
+    suspend fun setEnabled(enable: Boolean) = action {
+        if (enable) {
+            journal.enable(journal.state().vault ?: throw SyncFailure("Set up sync first"))
+            schedule()
+        } else {
+            journal.disable()
+            WorkManager.getInstance(app).cancelUniqueWork(PERIODIC_CHANNEL)
+        }
+    }
+
+    suspend fun recoveryKey(): String = withContext(Dispatchers.IO) {
+        gate.withLock {
+            val linked = journal.state().vault ?: throw SyncFailure("Set up sync first")
+            secrets.read(linked).recoveryKey()
+        }
+    }
+
+    suspend fun syncNow() = action {
+        val state = journal.state()
+        if (!state.enabled) return@action
+        val vault = secrets.read(state.vault ?: throw SyncFailure("Set up sync first"))
+        val client = Identity.getAuthorizationClient(app.applicationContext)
+        val request = syncAuthorization()
+        var token = authorizeBounded { client.authorize(request).await() }.syncToken()
+            ?: throw SyncFailure("Google access needs attention. Reconnect in Sync settings.")
+        repeat(2) { attempt ->
+            try {
+                transfer(journal, SyncDrive(token), vault, ::applyNotes)
+                return@action
+            } catch (failure: SyncFailure) {
+                if (attempt != 0 || !failure.unauthorized) throw failure
+                authorizeBounded {
+                    client.clearToken(ClearTokenRequest.builder().setToken(token).build()).await()
+                    token = client.authorize(request).await().syncToken()
+                        ?: throw SyncFailure("Google access needs attention. Reconnect in Sync settings.")
+                }
+            }
+        }
+    }
+
+    private suspend fun applyNotes(changes: List<Pair<String, SyncOperation>>): Set<String> =
+        app.reminders.mutate(cancelledNotes = { it }) { journal.apply(changes) }
+
+    private suspend fun action(operation: suspend () -> Unit) = withContext(Dispatchers.IO) {
+        gate.withLock {
+            mutableStatus.value = mutableStatus.value.copy(busy = true, error = null)
+            try {
+                operation()
+                refreshStatus()
+            } catch (error: CancellationException) {
+                mutableStatus.value = mutableStatus.value.copy(busy = false)
+                throw error
+            } catch (error: Exception) {
+                val failure = when (error) {
+                    is SyncFailure -> error
+                    is ApiException -> SyncFailure(
+                        "Google authorization failed. Check the connection or reconnect in Sync settings.",
+                        retryable = error.statusCode in setOf(CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT),
+                    )
+                    is IOException -> SyncFailure("Google Drive could not reach the network", retryable = true)
+                    else -> SyncFailure("Could not verify or store sync data")
+                }
+                refreshStatus(failure.message)
+                throw failure
+            }
+        }
+    }
+
+    private suspend fun refreshStatus(error: String? = null) {
+        val state = journal.state()
+        mutableStatus.value = SyncStatus(state.vault != null, state.enabled, state.lastSuccess, error = error)
+    }
+
+    private fun schedule() {
+        val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        val work = PeriodicWorkRequestBuilder<NotesSyncWorker>(15L, TimeUnit.MINUTES)
+            .setConstraints(network).build()
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(PERIODIC_CHANNEL, ExistingPeriodicWorkPolicy.KEEP, work)
+    }
+}
+
+class NotesSyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result = try {
+        (applicationContext as FlowNotesApplication).sync.syncNow()
+        Result.success()
+    } catch (failure: SyncFailure) {
+        if (failure.retryable) Result.retry() else Result.failure()
+    }
+}
+
+internal suspend fun transfer(
+    journal: SyncJournal,
+    storage: SyncStorage,
+    vault: SyncVault,
+    apply: suspend (List<Pair<String, SyncOperation>>) -> Set<String> = journal::apply,
+) {
+    val context = kotlin.coroutines.coroutineContext
+    val known = journal.seen()
+    val files = storage.list(vault.prefix)
+    val marker = verifyMarker(storage, vault, files)
+    val downloaded = mutableListOf<Pair<String, SyncOperation>>()
+    val ids = mutableMapOf<String, String>()
+    for (file in files) {
+        context.ensureActive()
+        if (file.name == marker) continue
+        if (!file.name.startsWith(vault.prefix)) throw SyncFailure("Unexpected sync filename")
+        val expected = file.name.removePrefix(vault.prefix)
+        val previous = ids.put(file.id, expected)
+        if (previous != null) {
+            if (previous != expected) throw SyncFailure("Conflicting Drive file metadata")
+            continue
+        }
+        if (known[file.id] == expected) continue
+        downloaded.add(file.id to vault.decrypt(file.name, storage.download(file)))
+    }
+    if (downloaded.isNotEmpty()) apply(downloaded)
+    for (op in journal.pending()) {
+        context.ensureActive()
+        val file = storage.upload(vault.prefix + op.id, vault.encrypt(op))
+        journal.recordUpload(op, file)
+    }
+    journal.recordSuccess()
+}
+
+private fun verifyMarker(storage: SyncStorage, vault: SyncVault, files: List<RemoteFile>): String {
+    val marker = vault.marker()
+    val name = vault.prefix + marker.id
+    val file = files.firstOrNull { it.name == name }
+        ?: throw SyncFailure("No matching sync vault. Check the recovery key and Google account.")
+    if (vault.decrypt(name, storage.download(file)) != marker) throw SyncFailure("Could not verify the remote sync vault")
+    return name
+}
+
+private suspend fun <T : Any> authorizeBounded(action: suspend () -> T): T =
+    withTimeoutOrNull(30_000) { action() }
+        ?: throw SyncFailure("Google authorization timed out", retryable = true)
+
+private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
+    addOnCompleteListener { task ->
+        if (task.isCanceled) continuation.cancel()
+        else if (task.isSuccessful) continuation.resume(task.result)
+        else continuation.resumeWithException(task.exception ?: SyncFailure("Google authorization failed"))
+    }
+}

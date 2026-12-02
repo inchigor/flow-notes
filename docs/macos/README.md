@@ -2,8 +2,8 @@
 
 A local-first notes utility for macOS, built with Tauri.
 
-Flow Notes keeps notes on the device. It has no account system, cloud sync,
-analytics, telemetry, or updater configured in the current application code.
+Flow Notes keeps notes on the device by default. This branch includes an
+optional [encrypted sync development build](../sync.md).
 
 ## Download
 
@@ -49,9 +49,9 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 ## Privacy
 
 Notes, settings, and automatic backups are stored locally in the app's macOS
-application-data location. Notes are not sent to a remote service by the
-current application code. Flow Notes has no account system, cloud sync,
-analytics, telemetry, or updater configured.
+application-data location. With sync off, the app keeps notes local. With
+sync on, only encrypted note revisions are sent to the connected Google
+Drive vault. Flow Notes includes no analytics, telemetry, or updater.
 
 ## Requirements
 

@@ -139,6 +139,8 @@ internal fun SettingsScreen(
                 }
             }
 
+            SyncSettings(model.sync, message)
+
             SettingsGroup(stringResource(R.string.data)) {
                 SettingsDescription(stringResource(R.string.export_details))
                 TextButton(
@@ -157,7 +159,7 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
+internal fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(title, Modifier.padding(start = 3.dp), style = MaterialTheme.typography.titleMedium)
         Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -167,7 +169,7 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingsDescription(text: String) {
+internal fun SettingsDescription(text: String) {
     Text(
         text,
         Modifier.padding(horizontal = 16.dp, vertical = 9.dp),

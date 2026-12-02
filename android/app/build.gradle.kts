@@ -20,6 +20,15 @@ android {
     val localDebugKey = rootProject.file(".local/debug.keystore")
     if (localDebugKey.isFile) signingConfigs.getByName("debug").storeFile = localDebugKey
 
+    val syncProbeKey = providers.environmentVariable("FLOW_NOTES_PROBE_ANDROID_KEY").orNull
+    if (syncProbeKey != null) {
+        val key = file(syncProbeKey).canonicalFile
+        require(key.isFile && !key.toPath().startsWith(rootProject.file("..").canonicalFile.toPath()))
+        signingConfigs.getByName("debug").storeFile = key
+    }
+    buildTypes.getByName("debug").applicationIdSuffix = ".syncdev"
+
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("../shared/sync/schema"))
     sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("../shared/fixtures"))
 
     buildFeatures { compose = true }
@@ -45,6 +54,8 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.work:work-runtime:2.11.2")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation("androidx.room:room-runtime:2.8.3")
     implementation("androidx.room:room-ktx:2.8.3")
     ksp("androidx.room:room-compiler:2.8.3")

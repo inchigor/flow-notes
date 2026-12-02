@@ -76,4 +76,23 @@
     <string name="delete_selected_title">Удалить выбранные заметки?</string>
     <string name="notes_deleted_count">Удалено заметок — %1$d</string>
     <string name="external_app_error">Нет приложения для этого действия.</string>
+    <string name="sync_title">Синхронизация</string>
+    <string name="sync_description">Необязательная зашифрованная синхронизация через Google Drive. Заметки доступны офлайн.</string>
+    <string name="sync_off">Синхронизация выключена</string>
+    <string name="sync_enabled">Автоматическая синхронизация включена</string>
+    <string name="sync_paused">Синхронизация приостановлена</string>
+    <string name="sync_running">Идёт синхронизация…</string>
+    <string name="sync_last">Последняя успешная синхронизация: %1$s</string>
+    <string name="sync_create">Создать хранилище</string>
+    <string name="sync_join">Подключить по ключу восстановления</string>
+    <string name="sync_key">Ключ восстановления</string>
+    <string name="sync_key_description">Храните этот ключ в безопасном месте. Он нужен для подключения другого устройства с тем же аккаунтом Google.</string>
+    <string name="sync_show_key">Показать ключ восстановления</string>
+    <string name="sync_same_account">Используйте тот же аккаунт Google, что и на другом устройстве.</string>
+    <string name="sync_now">Синхронизировать сейчас</string>
+    <string name="sync_pause">Приостановить синхронизацию</string>
+    <string name="sync_resume">Возобновить синхронизацию</string>
+    <string name="sync_reconnect">Переподключить Google Drive</string>
+    <string name="sync_error">Не удалось завершить синхронизацию</string>
+    <string name="sync_auth_error">Авторизация Google отменена или завершилась ошибкой</string>
 </resources>

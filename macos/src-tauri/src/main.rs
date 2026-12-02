@@ -1,3 +1,5 @@
+mod sync;
+
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -1674,17 +1676,20 @@ fn main() {
             let app_data_dir = app.path().app_data_dir()?;
             fs::create_dir_all(&app_data_dir)?;
 
-            let db = Connection::open(app_data_dir.join("notes.db"))?;
+            let mut db = Connection::open(app_data_dir.join("notes.db"))?;
             create_schema(&db).map_err(std::io::Error::other)?;
+            sync::install(&mut db).map_err(std::io::Error::other)?;
             let (shortcut, hide_on_blur) =
                 ensure_settings(app, &db).map_err(std::io::Error::other)?;
 
-            if let Err(error) = migrate_macos_autostart(app.handle(), &db) {
-                eprintln!("Failed to migrate macOS autostart: {error}");
-            }
-
-            if let Err(error) = app.global_shortcut().register(shortcut.as_str()) {
-                eprintln!("Failed to register Quick Capture shortcut '{shortcut}': {error}");
+            // The parallel sync build must not modify or take over the stable app's login item or shortcut.
+            if app.config().identifier == "com.flownotes.desktop" {
+                if let Err(error) = migrate_macos_autostart(app.handle(), &db) {
+                    eprintln!("Failed to migrate macOS autostart: {error}");
+                }
+                if let Err(error) = app.global_shortcut().register(shortcut.as_str()) {
+                    eprintln!("Failed to register Quick Capture shortcut '{shortcut}': {error}");
+                }
             }
 
             apply_login_launch_visibility(app, &db).map_err(std::io::Error::other)?;
@@ -1698,6 +1703,7 @@ fn main() {
                 deleted_batch: Mutex::new(None),
             });
 
+            app.manage(sync::SyncService::default());
             setup_close_to_hide(app);
             setup_settings_close_to_hide(app);
             setup_quick_capture_close_to_hide(app);
@@ -1707,11 +1713,17 @@ fn main() {
             prepare_notifications(app);
             start_automatic_backup_scheduler(app.handle());
             start_reminder_scheduler(app.handle());
+            sync::start(app.handle());
 
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_notes,
+            sync::sync_status,
+            sync::sync_setup,
+            sync::sync_set_enabled,
+            sync::sync_recovery_key,
+            sync::sync_now,
             open_note_url,
             create_note,
             update_note,

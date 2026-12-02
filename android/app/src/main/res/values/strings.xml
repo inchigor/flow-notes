@@ -76,4 +76,23 @@
     <string name="delete_selected_title">Delete the selected notes?</string>
     <string name="notes_deleted_count">Deleted %1$d notes</string>
     <string name="external_app_error">No app could open this action.</string>
+    <string name="sync_title">Sync</string>
+    <string name="sync_description">Optional encrypted sync via Google Drive. Notes remain available offline.</string>
+    <string name="sync_off">Sync is off</string>
+    <string name="sync_enabled">Automatic sync is on</string>
+    <string name="sync_paused">Sync is paused</string>
+    <string name="sync_running">Sync in progress…</string>
+    <string name="sync_last">Last successful sync: %1$s</string>
+    <string name="sync_create">Create a sync vault</string>
+    <string name="sync_join">Connect with a recovery key</string>
+    <string name="sync_key">Recovery key</string>
+    <string name="sync_key_description">Store this key privately. Use it with the same Google account to connect another device.</string>
+    <string name="sync_show_key">Show recovery key</string>
+    <string name="sync_same_account">Use the same Google account as on your other device.</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_pause">Pause sync</string>
+    <string name="sync_resume">Resume sync</string>
+    <string name="sync_reconnect">Reconnect Google Drive</string>
+    <string name="sync_error">Sync could not finish</string>
+    <string name="sync_auth_error">Google authorization was cancelled or failed</string>
 </resources>

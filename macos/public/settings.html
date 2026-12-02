@@ -81,6 +81,41 @@
         </fieldset>
       </section>
 
+      <section id="syncSettings" class="settings-group" aria-label="Synchronization">
+        <h2>Synchronization</h2>
+        <p class="settings-meta">Optional encrypted sync via Google Drive. Notes remain available offline.</p>
+        <p id="syncStatus" class="settings-status" aria-live="polite"></p>
+        <div id="syncUnlinked">
+          <div class="settings-actions">
+            <button id="syncCreate" class="settings-button" type="button">Create a sync vault</button>
+            <button id="syncJoin" class="settings-button" type="button">Connect with a recovery key</button>
+          </div>
+          <div id="syncJoinForm" hidden>
+            <div class="settings-block">
+              <label for="syncJoinKey">Recovery key from your other device</label>
+              <input id="syncJoinKey" type="password" maxlength="64" autocomplete="off" spellcheck="false">
+              <p class="settings-hint">Use the same Google account as on your other device.</p>
+            </div>
+            <div class="settings-actions">
+              <button id="syncJoinConfirm" class="settings-button" type="button">Connect</button>
+              <button id="syncJoinCancel" class="settings-button" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+        <div id="syncLinked" hidden>
+          <div class="settings-actions">
+            <button id="syncNow" class="settings-button" type="button">Sync now</button>
+            <button id="syncToggle" class="settings-button" type="button">Pause sync</button>
+            <button id="syncReconnect" class="settings-button" type="button">Reconnect Google Drive</button>
+            <button id="syncReveal" class="settings-button" type="button">Show recovery key</button>
+          </div>
+          <div id="syncKeyBox" class="sync-recovery" hidden>
+            <p class="settings-hint">Store this key privately. Use it with the same Google account to connect another device.</p>
+            <code id="syncKey"></code>
+          </div>
+        </div>
+      </section>
+
       <section class="settings-group" aria-label="Backup">
         <h2>Backup</h2>
 
@@ -111,5 +146,6 @@
     </main>
 
     <script src="/settings.js"></script>
+    <script src="/sync-settings.js"></script>
   </body>
 </html>

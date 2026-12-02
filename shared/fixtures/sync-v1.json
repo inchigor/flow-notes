@@ -1,0 +1,21 @@
+{
+  "recoveryKey": "fn1-AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "vault": "b72510676235e13eada223a1f60c2312",
+  "markerId": "5476390223c05e62067ee815e612be11",
+  "conflictOpId": "b56983b7bc2844c4ce97b6939a3056c5",
+  "filename": "fn1-b72510676235e13eada223a1f60c2312-00000000000000000000000000000001",
+  "envelope": "ASAhIiMkJSYnKCkqK978exFNeqxZwjyzATZSgt-xkw93Bj8Bvpe3YgIpFRnXSQyMwo2jpXf7OmQOErqoU7u7cePzLdWi-E23qBLBlFVNg2J0yCgJTStUWQQm9MsK8_yGitqTAZQUereDYEIBEW_2dzeywveEwZ51XgMHH7lD_4mZgvIlqPCvhm2SZ8o7tt0wb8eGbSC1n8evN4PQB-Q60ygQcBKJkh5ipxXLC-gWK5q-uuIFklAr7JkgywhC9Cd-xhXENVYb2gRlPhs8CTBaiQnxyixeTcACZnf5VCk8gD_tY6VdjxF-DiFOZC7Gmdi-6HYRsjT3CEe8jEcmwL-h_Lj1B0_8TY_4XC9rs0SL4cHryC4Afpqa0rft9wwiu80jZogzcL2gCeshIhd4tw",
+  "operation": {
+    "version": 1,
+    "id": "00000000000000000000000000000001",
+    "noteId": "synthetic-заметка",
+    "parents": [],
+    "note": {
+      "text": "Синтетическая заметка ☕\nSecond line",
+      "createdMs": 1796112000000,
+      "updatedMs": 1796112001250,
+      "favorite": true,
+      "remindMs": 1796115600000
+    }
+  }
+}

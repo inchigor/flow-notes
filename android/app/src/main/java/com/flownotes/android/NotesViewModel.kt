@@ -30,6 +30,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as FlowNotesApplication
     private val prefs = app.preferences
     private val store = app.notes
+    internal val sync = app.sync
     private val saveMutex = Mutex()
     private val drafts = DraftSlot.entries.associateWith { MutableStateFlow(prefs.draft(it)) }
 

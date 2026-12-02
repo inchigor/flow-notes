@@ -1,0 +1,5 @@
+{
+  "productName": "Flow Notes Sync Dev",
+  "identifier": "com.flownotes.desktop.syncdev",
+  "bundle": { "targets": ["app"] }
+}
