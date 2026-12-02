@@ -1,6 +1,6 @@
 # Android changelog
 
-## 2.0.0 (unreleased)
+## 2.0.0 - 2026-12-02
 
 - Optional, end-to-end encrypted Google Drive synchronization with macOS.
 - Connect a second device with a recovery key, synchronize manually or in the background, and keep both copies of conflicting edits.

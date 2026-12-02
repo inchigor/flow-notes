@@ -15,9 +15,9 @@
   </p>
 
   <p>
-    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/macos-v1.2.0/Flow-Notes-macOS-1.2.0-arm64.dmg">Download for macOS</a></strong>
+    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/macos-v2.0.0/Flow-Notes-macOS-2.0.0-arm64.dmg">Download for macOS</a></strong>
     &nbsp;·&nbsp;
-    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/android-v1.0.0/Flow-Notes-Android-1.0.0.apk">Download for Android</a></strong>
+    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/android-v2.0.0/Flow-Notes-Android-2.0.0.apk">Download for Android</a></strong>
   </p>
 
   <p><sub>Apple Silicon DMG · Android 8.0+ APK · <a href="https://github.com/inchigor/flow-notes/releases">Release notes and checksums</a></sub></p>
@@ -54,7 +54,7 @@ Each app stores notes in a local SQLite database and works offline. Flow Notes i
 
 Flow Notes 2.0.0 adds [optional encrypted Google Drive sync](docs/sync.md) across macOS and Android. Synchronization starts only when you connect a vault. Note revisions are encrypted on your device, and a recovery key connects your other device.
 
-[Privacy policy](docs/privacy.md) · [Terms of use](docs/terms.md)
+[App homepage](https://inchigor.com/flow-notes/) · [Privacy policy](https://inchigor.com/flow-notes/privacy/) · [Terms of use](https://inchigor.com/flow-notes/terms/)
 
 <details>
 <summary>Build from source</summary>

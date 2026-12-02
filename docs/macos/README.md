@@ -2,17 +2,17 @@
 
 A local-first notes utility for macOS, built with Tauri.
 
-Flow Notes keeps notes on the device by default. This branch includes an
-optional [encrypted sync development build](../sync.md).
+Flow Notes keeps notes on the device by default and supports optional
+[encrypted Google Drive synchronization](../sync.md) with Android.
 
 ## Download
 
-Download the latest macOS installer from [GitHub Releases](https://github.com/inchigor/flow-notes/releases/tag/macos-v1.2.0).
+Download the latest macOS installer from [GitHub Releases](https://github.com/inchigor/flow-notes/releases/tag/macos-v2.0.0).
 The current release is built for Apple Silicon (arm64).
 
 Quit Flow Notes, open the DMG, and drag Flow Notes into Applications. To update,
 replace the existing app. The app identifier and local data location are
-unchanged in version 1.2.0; replacing the app does not require deleting notes
+unchanged in version 2.0.0; replacing the app does not require deleting notes
 or settings.
 
 The app has an ad-hoc signature. This release has no Apple Developer ID signature or notarization. macOS may show

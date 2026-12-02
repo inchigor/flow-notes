@@ -63,5 +63,5 @@ Use only synthetic notes in these builds. Both platforms test the same
 [wire-format fixture](../shared/fixtures/sync-v1.json) and
 [causal history fixture](../shared/fixtures/sync-history-v1.json).
 The [protocol](../shared/sync/PROTOCOL.md) describes conflict copies and tombstones.
-The journal and the Drive history are append-only in this development version.
+The journal and the Drive history are append-only in version 2.0.0.
 Large history compaction and rotation of an existing vault key are outside v1.
