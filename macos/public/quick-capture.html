@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Quick Capture</title>
+    <title data-i18n="Quick Capture">Quick Capture</title>
     <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/quick-capture.css">
   </head>
   <body>
     <form id="captureForm" class="capture-shell">
-      <div id="captureHeader" class="capture-header" title="Move window">
+      <div id="captureHeader" class="capture-header" title="Move window" data-i18n-title="Move window">
         <img src="/flow-notes.png" width="20" height="20" alt="">
-        <span>Quick Capture</span>
-        <button id="dismissCapture" class="capture-close" type="button" title="Dismiss" aria-label="Dismiss">
+        <span data-i18n="Quick Capture">Quick Capture</span>
+        <button id="dismissCapture" class="capture-close" type="button" title="Dismiss" aria-label="Dismiss" data-i18n-aria-label="Dismiss" data-i18n-title="Dismiss">
           <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#x"></use></svg>
         </button>
       </div>
@@ -23,15 +23,17 @@
         aria-label="Write a note"
         aria-describedby="captureHint"
         autofocus
-      ></textarea>
+       data-i18n-aria-label="Write a note" data-i18n-placeholder="Write a note…"></textarea>
       <div class="capture-footer">
         <span id="captureWordCount" class="word-count">0 words</span>
-        <button id="saveCapture" class="capture-save" type="submit" title="Save note" aria-label="Save note" disabled>
+        <button id="saveCapture" class="capture-save" type="submit" title="Save note" aria-label="Save note" disabled data-i18n-aria-label="Save note" data-i18n-title="Save note">
           <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#arrow-up"></use></svg>
         </button>
       </div>
-      <p id="captureHint" class="sr-only">Enter to save · Shift+Enter for new line · Esc to dismiss</p>
+      <p id="captureHint" class="sr-only" data-i18n="Enter to save · Shift+Enter for new line · Esc to dismiss">Enter to save · Shift+Enter for new line · Esc to dismiss</p>
     </form>
+    <script src="/translations.js"></script>
+    <script src="/i18n.js"></script>
     <script src="/quick-capture.js"></script>
   </body>
 </html>

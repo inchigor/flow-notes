@@ -94,7 +94,7 @@ pub async fn sync_setup(
             _ => return Err("This database is already linked or setup is incomplete".into()),
         };
         let http = https_client()?;
-        let (token, refresh) = oauth::authorize(&http)?;
+        let (token, refresh) = oauth::authorize(&http, crate::current_language(&app))?;
         let drive = Drive::new(http, token);
         if mode == "new" {
             let marker = vault.marker();

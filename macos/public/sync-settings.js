@@ -11,18 +11,19 @@
   function hideKey() {
     recovery.textContent = "";
     element("syncKeyBox").hidden = true;
-    element("syncReveal").textContent = "Show recovery key";
+    element("syncReveal").textContent = t("Show recovery key");
   }
 
   function render(error = null) {
     element("syncUnlinked").hidden = status.linked;
     element("syncLinked").hidden = !status.linked;
     element("syncNow").hidden = !status.enabled;
-    element("syncToggle").textContent = status.enabled ? "Pause sync" : "Resume sync";
-    const state = status.enabled ? "Automatic sync is on." : status.linked ? "Sync is paused." : "Sync is off.";
-    const last = status.lastSuccess ? ` Last successful sync: ${new Date(status.lastSuccess).toLocaleString()}.` : "";
+    element("syncToggle").textContent = status.enabled ? t("Pause sync") : t("Resume sync");
+    const state = status.enabled ? t("Automatic sync is on.") : status.linked ? t("Sync is paused.") : t("Sync is off.");
+    const last = status.lastSuccess ? " " + t("Last successful sync: {date}.", { date: flowLocale.date(status.lastSuccess, { dateStyle: "medium", timeStyle: "short" }) }) : "";
     const problem = error || status.error;
-    statusText.textContent = busy ? "Sync in progress…" : problem || (state + last);
+    element("syncReveal").textContent = t(element("syncKeyBox").hidden ? "Show recovery key" : "Hide recovery key");
+    statusText.textContent = busy ? t("Sync in progress…") : (problem ? flowLocale.errorText(problem, "Sync could not finish.") : state + last);
     statusText.classList.toggle("error", Boolean(problem) && !busy);
     for (const button of panel.querySelectorAll("button")) {
       button.disabled = busy;
@@ -82,12 +83,13 @@
     action(async () => {
       recovery.textContent = await invokeTauri("sync_recovery_key");
       element("syncKeyBox").hidden = false;
-      element("syncReveal").textContent = "Hide recovery key";
+      element("syncReveal").textContent = t("Hide recovery key");
     });
   });
   window.addEventListener("blur", hideKey);
   window.__TAURI__?.event?.listen("sync-status-changed", () => {
     if (!busy) load().then(() => render()).catch(() => render("Could not read the sync status."));
   });
+  window.addEventListener("flow-language", () => render());
   action(async () => {});
 })();

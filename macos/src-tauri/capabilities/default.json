@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Allow Flow Notes windows to listen for backend events",
-  "windows": ["main", "quick-capture"],
+  "windows": ["main", "quick-capture", "settings"],
   "permissions": ["core:event:default"]
 }

@@ -10,7 +10,7 @@ let isSaving = false;
 function updateCaptureControls() {
   const text = captureInput.value.trim();
   const count = text ? text.split(/\s+/u).length : 0;
-  captureWordCount.textContent = `${count} ${count === 1 ? "word" : "words"}`;
+  captureWordCount.textContent = flowLocale.count(count, "word");
   saveCaptureButton.disabled = isSaving || !text;
 }
 
@@ -176,3 +176,5 @@ setupFocusListener().catch((error) => {
   console.error(error);
   focusCaptureInput({ clear: false });
 });
+
+window.addEventListener("flow-language", updateCaptureControls);

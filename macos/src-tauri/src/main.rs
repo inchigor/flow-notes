@@ -1,3 +1,4 @@
+mod i18n;
 mod sync;
 
 use std::{
@@ -62,6 +63,72 @@ struct AppState {
     hide_quick_capture_on_blur: AtomicBool,
     reminder_notify_pending_clear: Mutex<HashSet<String>>,
     deleted_batch: Mutex<Option<Vec<Note>>>,
+}
+
+const SETTING_UI_LANGUAGE: &str = "ui_language";
+
+#[derive(Clone, Serialize)]
+struct UiLanguage {
+    preference: String,
+    language: &'static str,
+}
+
+#[derive(Default)]
+struct LocalizedMenus(Mutex<Vec<(MenuItem<tauri::Wry>, &'static str)>>);
+
+fn read_ui_language(db: &Connection) -> Result<UiLanguage, String> {
+    let preference = get_setting(db, SETTING_UI_LANGUAGE)?
+        .filter(|value| matches!(value.as_str(), "system" | "en" | "ru"))
+        .unwrap_or_else(|| "system".into());
+    let language = match preference.as_str() {
+        "ru" => "ru",
+        "en" => "en",
+        _ => i18n::system_language(),
+    };
+    Ok(UiLanguage { preference, language })
+}
+
+fn current_language(app: &AppHandle) -> &'static str {
+    app.try_state::<AppState>()
+        .and_then(|state| {
+            let db = state.db.lock().ok()?;
+            read_ui_language(&db).ok()
+        })
+        .map_or_else(i18n::system_language, |ui| ui.language)
+}
+
+fn update_native_language(app: &AppHandle, language: &str) {
+    if let Ok(items) = app.state::<LocalizedMenus>().0.lock() {
+        for (item, key) in items.iter() {
+            let _ = item.set_text(i18n::text(language, key));
+        }
+    }
+    for (window, key) in [(SETTINGS_WINDOW, "Settings"), (QUICK_CAPTURE_WINDOW, "Quick Capture")] {
+        if let Some(window) = app.get_webview_window(window) {
+            let _ = window.set_title(i18n::text(language, key));
+        }
+    }
+}
+
+#[tauri::command]
+fn get_ui_language(state: State<'_, AppState>) -> Result<UiLanguage, String> {
+    let db = state.db.lock().map_err(|error| error.to_string())?;
+    read_ui_language(&db)
+}
+
+#[tauri::command]
+fn set_ui_language(app: AppHandle, state: State<'_, AppState>, preference: String) -> Result<UiLanguage, String> {
+    if !matches!(preference.as_str(), "system" | "en" | "ru") {
+        return Err("Invalid interface language".into());
+    }
+    let ui = {
+        let db = state.db.lock().map_err(|error| error.to_string())?;
+        set_setting(&db, SETTING_UI_LANGUAGE, &preference)?;
+        read_ui_language(&db)?
+    };
+    update_native_language(&app, ui.language);
+    let _ = app.emit("ui-language-changed", ui.clone());
+    Ok(ui)
 }
 
 struct TrayState {
@@ -695,7 +762,7 @@ fn deliver_due_reminder(app: &AppHandle, note: Note) -> Result<(), String> {
                 return Ok(());
             }
             app_for_main.notification().builder()
-                .title("Flow Notes Reminder").body(&current.text)
+                .title(i18n::text(read_ui_language(&db)?.language, "Flow Notes Reminder")).body(&current.text)
                 .sound(REMINDER_SOUND_NAME).show().map_err(|error| error.to_string())?;
 
             match clear_note_reminder(&db, &note.id) {
@@ -1001,6 +1068,9 @@ fn setup_tray(app: &mut tauri::App) -> tauri::Result<TrayIcon> {
         MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Flow Notes", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &settings, &quit])?;
+    app.state::<LocalizedMenus>().0.lock().unwrap().extend([
+        (open, "Open Flow Notes"), (settings, "Settings…"), (quit, "Quit Flow Notes")
+    ]);
 
     let mut tray = TrayIconBuilder::with_id("flow-notes")
         .menu(&menu)
@@ -1033,6 +1103,7 @@ fn setup_app_menu(app: &mut tauri::App) -> tauri::Result<()> {
     )?;
     let menu = Menu::with_items(app, &[&app_menu])?;
     app.set_menu(menu)?;
+    app.state::<LocalizedMenus>().0.lock().unwrap().extend([(settings, "Settings…"), (quit, "Quit Flow Notes")]);
 
     app.on_menu_event(|app, event| match event.id().as_ref() {
         "settings" => show_settings_window(app),
@@ -1184,23 +1255,24 @@ fn prepare_notifications(app: &tauri::App) {
     let _ = app.notification().request_permission();
 }
 
-fn pick_export_path(path: Option<String>) -> Option<PathBuf> {
+fn pick_export_path(path: Option<String>, language: &str) -> Option<PathBuf> {
     if let Some(path) = path {
         return Some(PathBuf::from(path));
     }
 
     FileDialog::new()
+        .set_title(i18n::text(language, "Export Notes"))
         .add_filter("JSON", &["json"])
         .set_file_name(default_backup_file_name())
         .save_file()
 }
 
-fn pick_import_path(path: Option<String>) -> Option<PathBuf> {
+fn pick_import_path(path: Option<String>, language: &str) -> Option<PathBuf> {
     if let Some(path) = path {
         return Some(PathBuf::from(path));
     }
 
-    FileDialog::new().add_filter("JSON", &["json"]).pick_file()
+    FileDialog::new().set_title(i18n::text(language, "Import Notes")).add_filter("JSON", &["json"]).pick_file()
 }
 
 fn parse_note_url(value: &str) -> Result<tauri::Url, String> {
@@ -1583,8 +1655,8 @@ fn undo_delete_notes(state: State<'_, AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn export_notes(state: State<'_, AppState>, path: Option<String>) -> Result<ExportResult, String> {
-    let Some(path) = pick_export_path(path) else {
+fn export_notes(app: AppHandle, state: State<'_, AppState>, path: Option<String>) -> Result<ExportResult, String> {
+    let Some(path) = pick_export_path(path, current_language(&app)) else {
         return Ok(ExportResult {
             exported: false,
             count: 0,
@@ -1608,7 +1680,7 @@ fn import_notes(
     state: State<'_, AppState>,
     path: Option<String>,
 ) -> Result<ImportResult, String> {
-    let Some(path) = pick_import_path(path) else {
+    let Some(path) = pick_import_path(path, current_language(&app)) else {
         return Ok(ImportResult {
             imported: false,
             added: 0,
@@ -1638,7 +1710,7 @@ fn show_reminder_notification(
     body: String,
 ) -> Result<bool, String> {
     app.notification().builder()
-        .title(title.unwrap_or_else(|| "Flow Notes Reminder".to_string()))
+        .title(title.unwrap_or_else(|| i18n::text(current_language(&app), "Flow Notes Reminder").to_owned()))
         .body(body).sound(REMINDER_SOUND_NAME).show()
         .map_err(|error| error.to_string())?;
 
@@ -1704,12 +1776,14 @@ fn main() {
             });
 
             app.manage(sync::SyncService::default());
+            app.manage(LocalizedMenus::default());
             setup_close_to_hide(app);
             setup_settings_close_to_hide(app);
             setup_quick_capture_close_to_hide(app);
             setup_app_menu(app)?;
             let tray = setup_tray(app)?;
             app.manage(TrayState { _tray: tray });
+            update_native_language(app.handle(), current_language(app.handle()));
             prepare_notifications(app);
             start_automatic_backup_scheduler(app.handle());
             start_reminder_scheduler(app.handle());
@@ -1719,6 +1793,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_notes,
+            get_ui_language,
+            set_ui_language,
             sync::sync_status,
             sync::sync_setup,
             sync::sync_set_enabled,

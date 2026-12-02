@@ -34,7 +34,7 @@ struct TokenResponse {
     refresh_token: Option<String>,
 }
 
-pub fn authorize(http: &Client) -> Result<(String, String)> {
+pub fn authorize(http: &Client, language: &str) -> Result<(String, String)> {
     let config = read_config()?;
     let verifier = random_value()?;
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
@@ -72,7 +72,7 @@ pub fn authorize(http: &Client) -> Result<(String, String)> {
     if !launched.success() {
         return Err("Could not launch the system browser".into());
     }
-    let code = wait_for_code(listener, &state)?;
+    let code = wait_for_code(listener, &state, language)?;
 
     let response = http
         .post("https://oauth2.googleapis.com/token")
@@ -179,7 +179,7 @@ fn random_value() -> Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(random_bytes::<32>()?))
 }
 
-fn wait_for_code(listener: TcpListener, state: &str) -> Result<String> {
+fn wait_for_code(listener: TcpListener, state: &str, language: &str) -> Result<String> {
     let deadline = Instant::now() + Duration::from_secs(180);
     while Instant::now() < deadline {
         let (mut stream, _) = match listener.accept() {
@@ -209,11 +209,11 @@ fn wait_for_code(listener: TcpListener, state: &str) -> Result<String> {
             }
         }
         let (status, message) = if matches!(callback, Some(Ok(_))) {
-            ("200 OK", "Authorization received. Return to Flow Notes.")
+            ("200 OK", crate::i18n::text(language, "Authorization received. Return to Flow Notes."))
         } else {
             (
                 "400 Bad Request",
-                "OAuth callback rejected. Check Flow Notes.",
+                crate::i18n::text(language, "OAuth callback rejected. Check Flow Notes."),
             )
         };
         let _ = write!(

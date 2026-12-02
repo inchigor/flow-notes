@@ -36,28 +36,6 @@ let reminderEditingId = null;
 let currentView = "all";
 const draftKey = "flow-notes:draft";
 
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-
-const timeFormatter = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-const reminderFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-const weekdayFormatter = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long",
-});
-
 function getDateKey(value) {
   const date = new Date(value);
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -69,7 +47,7 @@ function getStartOfDay(value) {
 }
 
 function formatDate(value) {
-  return dateFormatter.format(new Date(value));
+  return flowLocale.date(value, { day: "numeric", month: "long", year: "numeric" });
 }
 
 function formatDayDivider(value) {
@@ -78,26 +56,34 @@ function formatDayDivider(value) {
   const diffDays = Math.round((today - date) / 86400000);
 
   if (diffDays === 0) {
-    return "TODAY";
+    return t("TODAY");
   }
 
   if (diffDays === 1) {
-    return "YESTERDAY";
+    return t("YESTERDAY");
   }
 
   if (diffDays > 1 && diffDays < 7) {
-    return weekdayFormatter.format(date).toUpperCase();
+    return flowLocale.date(date, { weekday: "long" }).toLocaleUpperCase(flowLocale.locale());
   }
 
   return formatDate(value);
 }
 
 function formatTime(value) {
-  return timeFormatter.format(new Date(value));
+  return flowLocale.date(value, { hour: "2-digit", minute: "2-digit" });
 }
 
 function formatReminderTime(value) {
-  return `Reminder ${reminderFormatter.format(new Date(value))}`;
+  const date = new Date(value);
+  const today = getStartOfDay();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const day = getStartOfDay(value).getTime();
+  const label = day === today.getTime() ? t("Today")
+    : day === tomorrow.getTime() ? t("Tomorrow")
+    : flowLocale.date(date, { day: "numeric", month: "short", year: date.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  return t("Reminder {date}", { date: `${label}, ${formatTime(date)}` });
 }
 
 function toDatetimeLocalValue(value) {
@@ -129,7 +115,7 @@ function autoGrowInput() {
   saveNoteButton.disabled = !noteInput.value.trim();
   const text = noteInput.value.trim();
   const count = text ? text.split(/\s+/u).length : 0;
-  composerWordCount.textContent = `${count} ${count === 1 ? "word" : "words"}`;
+  composerWordCount.textContent = flowLocale.count(count, "word");
 }
 
 function getDraft() {
@@ -231,9 +217,11 @@ function clearSelection() {
   closeNoteMenu();
 }
 
+let selectionNoticeText;
 function showSelectionNotice(message) {
+  selectionNoticeText = message;
   selectionNotice.hidden = false;
-  selectionMessage.textContent = message;
+  selectionMessage.textContent = message();
   undoDeleteNotes.hidden = !undoAvailable;
 }
 
@@ -249,10 +237,10 @@ async function deleteSelection() {
     clearSelection();
     if (deleted.length) {
       undoAvailable = true;
-      showSelectionNotice(`Deleted ${deleted.length} ${getPlural(deleted.length)}.`);
+      showSelectionNotice(() => t("Deleted {count}.", { count: flowLocale.locale() === "ru-RU" ? deleted.length : flowLocale.count(deleted.length, "note") }));
     }
   } catch (error) {
-    showSelectionNotice("Could not delete the selected notes.");
+    showSelectionNotice(() => t("Could not delete the selected notes."));
     console.error(error);
   } finally {
     selectionBusy = false;
@@ -269,9 +257,9 @@ async function undoSelectionDeletion() {
     await invokeTauri("undo_delete_notes");
     undoAvailable = false;
     notes = await getNotes();
-    showSelectionNotice("Notes restored.");
+    showSelectionNotice(() => t("Notes restored."));
   } catch (error) {
-    showSelectionNotice(undoAvailable ? "Could not undo deletion." : "Notes restored. Refresh the app to see them.");
+    showSelectionNotice(() => undoAvailable ? t("Could not undo deletion.") : t("Notes restored. Refresh the app to see them."));
     console.error(error);
   } finally {
     selectionBusy = false;
@@ -334,15 +322,15 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
   selectAllNotes.disabled = selectionBusy || !visibleNotes.length;
   deleteSelectedNotes.disabled = selectionBusy || !selectedIds?.size;
   cancelSelection.disabled = selectionBusy;
-  notesCount.textContent = selectedIds ? `${selectedIds.size} selected` :
-    `${visibleNotes.length} ${getPlural(visibleNotes.length)}`;
+  notesCount.textContent = selectedIds ? t("{count} selected", { count: selectedIds.size }) :
+    flowLocale.count(visibleNotes.length, "note");
   favoritesCount.textContent = notes.filter((note) => note.favorite).length;
   streamTitle.textContent = searchInput.value.trim()
-    ? "Search results"
-    : currentView === "favorites" ? "Favorites" : "All Notes";
+    ? t("Search results")
+    : currentView === "favorites" ? t("Favorites") : t("All Notes");
   const today = new Date();
   streamDate.dateTime = today.toISOString();
-  streamDate.textContent = new Intl.DateTimeFormat("en-GB", {
+  streamDate.textContent = new Intl.DateTimeFormat(flowLocale.locale(), {
     weekday: "short", day: "numeric", month: "long",
   }).format(today);
 
@@ -360,17 +348,17 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
 
       const title = document.createElement("p");
       title.className = "empty-title";
-      title.textContent = "A fresh page.";
+      title.textContent = t("A fresh page.");
 
       const subtitle = document.createElement("p");
       subtitle.className = "empty-subtitle";
-      subtitle.textContent = "Room for whatever is on your mind.";
+      subtitle.textContent = t("Room for whatever is on your mind.");
 
       empty.append(mark, title, subtitle);
     } else {
       const title = document.createElement("p");
       title.className = "empty-title";
-      title.textContent = searchInput.value.trim() ? "No notes found." : "No favorites yet.";
+      title.textContent = searchInput.value.trim() ? t("No notes found.") : t("No favorites yet.");
       empty.append(createIcon(searchInput.value.trim() ? "search" : "star"), title);
     }
 
@@ -412,7 +400,7 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
     actions.className = "note-actions";
 
     const reminder = createButton("", "icon-button reminder", "Reminder");
-    reminder.setAttribute("aria-label", "Reminder");
+    reminder.setAttribute("aria-label", t("Reminder"));
     reminder.append(createIcon("bell"));
     reminder.classList.toggle("active", Boolean(note.remind_at));
     reminder.setAttribute("aria-expanded", String(reminderEditingId === note.id));
@@ -422,7 +410,7 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
       toggleReminderPicker(note);
     });
 
-    const favoriteTitle = note.favorite ? "Remove from favorites" : "Add to favorites";
+    const favoriteTitle = note.favorite ? t("Remove from favorites") : t("Add to favorites");
     const favorite = createButton("", "icon-button favorite", favoriteTitle);
     favorite.setAttribute("aria-label", favoriteTitle);
     favorite.append(createIcon("star"));
@@ -435,7 +423,7 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
     });
 
     const edit = createButton("", "icon-button", "Edit");
-    edit.setAttribute("aria-label", "Edit");
+    edit.setAttribute("aria-label", t("Edit"));
     edit.append(createIcon("pencil"));
     edit.addEventListener("click", (event) => {
       event.preventDefault();
@@ -444,7 +432,7 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
     });
 
     const remove = createButton("", "icon-button danger", "Delete");
-    remove.setAttribute("aria-label", "Delete");
+    remove.setAttribute("aria-label", t("Delete"));
     remove.append(createIcon("x"));
     remove.addEventListener("click", (event) => {
       event.preventDefault();
@@ -554,7 +542,7 @@ function createNoteText(note) {
 
   const editor = document.createElement("textarea");
   editor.className = "inline-editor";
-  editor.setAttribute("aria-label", "Edit note");
+  editor.setAttribute("aria-label", t("Edit note"));
   editor.value = note.text;
   editor.rows = 1;
   editor.addEventListener("input", () => autoGrowTextarea(editor, 260));
@@ -604,17 +592,17 @@ function createReminderPicker(note) {
   const input = document.createElement("input");
   input.className = "reminder-input";
   input.type = "datetime-local";
-  input.setAttribute("aria-label", "Reminder date and time");
+  input.setAttribute("aria-label", t("Reminder date and time"));
   input.value = toDatetimeLocalValue(note.remind_at);
 
-  const set = createButton("Set", "reminder-action primary", "Set reminder");
-  const clear = createButton("Clear", "reminder-action", "Clear reminder");
+  const set = createButton(t("Set"), "reminder-action primary", t("Set reminder"));
+  const clear = createButton(t("Clear"), "reminder-action", t("Clear reminder"));
 
   const presetOptions = [
-    { id: "10m", label: "10 min" },
-    { id: "1h", label: "1 hour" },
-    { id: "tomorrow", label: "Tomorrow 9:00" },
-    { id: "custom", label: "Custom" },
+    { id: "10m", label: t("10 min") },
+    { id: "1h", label: t("1 hour") },
+    { id: "tomorrow", label: t("Tomorrow 9:00") },
+    { id: "custom", label: t("Custom") },
   ];
 
   picker.addEventListener("click", (event) => event.stopPropagation());
@@ -664,10 +652,6 @@ function createReminderPicker(note) {
   picker.append(presets, customSection);
 
   return picker;
-}
-
-function getPlural(count) {
-  return count === 1 ? "note" : "notes";
 }
 
 function getTauriInvoke() {
@@ -754,6 +738,7 @@ async function deleteNote(id) {
 
 async function loadNotes() {
   notes = await getNotes();
+  delete timeline.dataset.loadError;
   renderNotes({ scrollMode: "always" });
   requestAnimationFrame(() => focusComposer());
 }
@@ -890,9 +875,14 @@ cancelSelection.addEventListener("click", () => {
   clearSelection();
   renderNotes();
 });
+function deletePrompt() {
+  return t("Delete {count}? You can undo this until you close the app or delete another batch.",
+    { count: flowLocale.count(selectedIds.size, "note", true) });
+}
+
 deleteSelectedNotes.addEventListener("click", () => {
   if (selectionBusy || !selectedIds?.size) return;
-  deleteNotesPrompt.textContent = `Delete ${selectedIds.size} ${getPlural(selectedIds.size)}? You can undo this until you close the app or delete another batch.`;
+  deleteNotesPrompt.textContent = deletePrompt();
   deleteNotesDialog.returnValue = "";
   deleteNotesDialog.showModal();
 });
@@ -994,7 +984,8 @@ document.addEventListener("keydown", (event) => {
 
 setComposerDraft();
 loadNotes().catch((error) => {
-  timeline.textContent = "Could not load notes";
+  timeline.dataset.loadError = "true";
+  timeline.textContent = t("Could not load notes");
   console.error(error);
 });
 
@@ -1041,3 +1032,36 @@ async function setupNotesChangedListener() {
     });
   });
 }
+
+window.addEventListener("flow-language", () => {
+  if (timeline.dataset.loadError) {
+    timeline.textContent = t("Could not load notes");
+  } else {
+    const oldEditor = timeline.querySelector(".inline-editor");
+    const editorState = oldEditor && [oldEditor.value, oldEditor.selectionStart, oldEditor.selectionEnd];
+    const oldPicker = timeline.querySelector(".reminder-custom");
+    const oldTime = oldPicker?.querySelector(".reminder-input")?.value;
+    const customOpen = oldPicker && !oldPicker.hidden;
+    const focus = document.activeElement;
+    renderNotes({ scrollMode: "preserve" });
+    if (editorState) {
+      const editor = timeline.querySelector(".inline-editor");
+      if (editor) {
+        editor.value = editorState[0];
+        requestAnimationFrame(() => {
+          editor.setSelectionRange(editorState[1], editorState[2]);
+          if (focus !== oldEditor) focus.focus({ preventScroll: true });
+        });
+      }
+    }
+    const picker = timeline.querySelector(".reminder-custom");
+    if (picker && customOpen) {
+      picker.hidden = false;
+      picker.querySelector(".reminder-input").value = oldTime;
+      picker.parentElement.querySelector('[data-preset="custom"]')?.classList.add("active");
+    }
+  }
+  if (selectionNoticeText) selectionMessage.textContent = selectionNoticeText();
+  if (deleteNotesDialog.open && selectedIds?.size) deleteNotesPrompt.textContent = deletePrompt();
+  autoGrowInput();
+});

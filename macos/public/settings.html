@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Settings</title>
+    <title data-i18n="Settings">Settings</title>
     <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/settings.css">
   </head>
@@ -11,35 +11,35 @@
     <main class="settings-window">
       <header class="settings-header">
         <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#settings"></use></svg>
-        <h1>Settings</h1>
+        <h1 data-i18n="Settings">Settings</h1>
       </header>
 
-      <section class="settings-group" aria-label="General">
-        <h2>General</h2>
+      <section class="settings-group" aria-label="General" data-i18n-aria-label="General">
+        <h2 data-i18n="General">General</h2>
 
         <label class="settings-row">
-          <span>Launch at login</span>
+          <span data-i18n="Launch at login">Launch at login</span>
           <input id="launchAtLogin" type="checkbox">
         </label>
 
         <fieldset id="launchBehaviorGroup" class="settings-fieldset">
-          <legend>When launched at login</legend>
+          <legend data-i18n="When launched at login">When launched at login</legend>
           <label class="settings-choice">
             <input type="radio" name="launchBehavior" value="open">
-            <span>Open main window</span>
+            <span data-i18n="Open main window">Open main window</span>
           </label>
           <label class="settings-choice">
             <input type="radio" name="launchBehavior" value="background">
-            <span>Start in background</span>
+            <span data-i18n="Start in background">Start in background</span>
           </label>
         </fieldset>
       </section>
 
-      <section class="settings-group" aria-label="Quick Capture">
-        <h2>Quick Capture</h2>
+      <section class="settings-group" aria-label="Quick Capture" data-i18n-aria-label="Quick Capture">
+        <h2 data-i18n="Quick Capture">Quick Capture</h2>
 
         <div class="settings-block">
-          <label for="quickCaptureShortcut">Quick Capture shortcut</label>
+          <label for="quickCaptureShortcut" data-i18n="Quick Capture shortcut">Quick Capture shortcut</label>
           <input
             id="quickCaptureShortcut"
             type="text"
@@ -48,103 +48,113 @@
             placeholder="⌘⇧Space"
             aria-describedby="shortcutHint"
           >
-          <p id="shortcutHint" class="sr-only">Shown as symbols. Click to edit the technical shortcut.</p>
+          <p id="shortcutHint" class="sr-only" data-i18n="Shown as symbols. Click to edit the technical shortcut.">Shown as symbols. Click to edit the technical shortcut.</p>
           <div class="settings-actions">
-            <button id="saveShortcut" class="settings-button" type="button">Save shortcut</button>
-            <button id="resetShortcut" class="settings-button" type="button">Reset</button>
+            <button id="saveShortcut" class="settings-button" type="button" data-i18n="Save shortcut">Save shortcut</button>
+            <button id="resetShortcut" class="settings-button" type="button" data-i18n="Reset">Reset</button>
           </div>
         </div>
 
         <label class="settings-row">
-          <span>Hide Quick Capture on focus loss</span>
+          <span data-i18n="Hide Quick Capture on focus loss">Hide Quick Capture on focus loss</span>
           <input id="hideQuickCaptureOnBlur" type="checkbox">
         </label>
       </section>
 
-      <section class="settings-group" aria-label="Appearance">
-        <h2>Appearance</h2>
+      <section class="settings-group" aria-label="Appearance" data-i18n-aria-label="Appearance">
+        <h2 data-i18n="Appearance">Appearance</h2>
+        <label class="settings-row">
+          <span data-i18n="Language">Language</span>
+          <select id="interfaceLanguage">
+            <option value="system" data-i18n="System">System</option>
+            <option value="en">English</option>
+            <option value="ru">Русский</option>
+          </select>
+        </label>
 
         <fieldset class="settings-fieldset text-size-options">
-          <legend>Note text size</legend>
+          <legend data-i18n="Note text size">Note text size</legend>
           <label class="settings-choice">
             <input type="radio" name="noteTextSize" value="small">
-            <span>Small</span>
+            <span data-i18n="Small">Small</span>
           </label>
           <label class="settings-choice">
             <input type="radio" name="noteTextSize" value="default">
-            <span>Default</span>
+            <span data-i18n="Default">Default</span>
           </label>
           <label class="settings-choice">
             <input type="radio" name="noteTextSize" value="large">
-            <span>Large</span>
+            <span data-i18n="Large">Large</span>
           </label>
         </fieldset>
       </section>
 
-      <section id="syncSettings" class="settings-group" aria-label="Synchronization">
-        <h2>Synchronization</h2>
-        <p class="settings-meta">Optional encrypted sync via Google Drive. Notes remain available offline.</p>
+      <section id="syncSettings" class="settings-group" aria-label="Synchronization" data-i18n-aria-label="Synchronization">
+        <h2 data-i18n="Synchronization">Synchronization</h2>
+        <p class="settings-meta" data-i18n="Optional encrypted sync via Google Drive. Notes remain available offline.">Optional encrypted sync via Google Drive. Notes remain available offline.</p>
         <p id="syncStatus" class="settings-status" aria-live="polite"></p>
         <div id="syncUnlinked">
           <div class="settings-actions">
-            <button id="syncCreate" class="settings-button" type="button">Create a sync vault</button>
-            <button id="syncJoin" class="settings-button" type="button">Connect with a recovery key</button>
+            <button id="syncCreate" class="settings-button" type="button" data-i18n="Create a sync vault">Create a sync vault</button>
+            <button id="syncJoin" class="settings-button" type="button" data-i18n="Connect with a recovery key">Connect with a recovery key</button>
           </div>
           <div id="syncJoinForm" hidden>
             <div class="settings-block">
-              <label for="syncJoinKey">Recovery key from your other device</label>
+              <label for="syncJoinKey" data-i18n="Recovery key from your other device">Recovery key from your other device</label>
               <input id="syncJoinKey" type="password" maxlength="64" autocomplete="off" spellcheck="false">
-              <p class="settings-hint">Use the same Google account as on your other device.</p>
+              <p class="settings-hint" data-i18n="Use the same Google account as on your other device.">Use the same Google account as on your other device.</p>
             </div>
             <div class="settings-actions">
-              <button id="syncJoinConfirm" class="settings-button" type="button">Connect</button>
-              <button id="syncJoinCancel" class="settings-button" type="button">Cancel</button>
+              <button id="syncJoinConfirm" class="settings-button" type="button" data-i18n="Connect">Connect</button>
+              <button id="syncJoinCancel" class="settings-button" type="button" data-i18n="Cancel">Cancel</button>
             </div>
           </div>
         </div>
         <div id="syncLinked" hidden>
           <div class="settings-actions">
-            <button id="syncNow" class="settings-button" type="button">Sync now</button>
-            <button id="syncToggle" class="settings-button" type="button">Pause sync</button>
-            <button id="syncReconnect" class="settings-button" type="button">Reconnect Google Drive</button>
-            <button id="syncReveal" class="settings-button" type="button">Show recovery key</button>
+            <button id="syncNow" class="settings-button" type="button" data-i18n="Sync now">Sync now</button>
+            <button id="syncToggle" class="settings-button" type="button" data-i18n="Pause sync">Pause sync</button>
+            <button id="syncReconnect" class="settings-button" type="button" data-i18n="Reconnect Google Drive">Reconnect Google Drive</button>
+            <button id="syncReveal" class="settings-button" type="button" data-i18n="Show recovery key">Show recovery key</button>
           </div>
           <div id="syncKeyBox" class="sync-recovery" hidden>
-            <p class="settings-hint">Store this key privately. Use it with the same Google account to connect another device.</p>
+            <p class="settings-hint" data-i18n="Store this key privately. Use it with the same Google account to connect another device.">Store this key privately. Use it with the same Google account to connect another device.</p>
             <code id="syncKey"></code>
           </div>
         </div>
       </section>
 
-      <section class="settings-group" aria-label="Backup">
-        <h2>Backup</h2>
+      <section class="settings-group" aria-label="Backup" data-i18n-aria-label="Backup">
+        <h2 data-i18n="Backup">Backup</h2>
 
         <div class="settings-actions">
           <button id="exportNotes" class="settings-button" type="button">
             <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#download"></use></svg>
-            <span>Export Notes</span>
+            <span data-i18n="Export Notes">Export Notes</span>
           </button>
           <button id="importNotes" class="settings-button" type="button">
             <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#upload"></use></svg>
-            <span>Import Notes</span>
+            <span data-i18n="Import Notes">Import Notes</span>
           </button>
         </div>
 
         <label class="settings-row">
-          <span>Automatic backups</span>
+          <span data-i18n="Automatic backups">Automatic backups</span>
           <input id="automaticBackups" type="checkbox">
         </label>
 
         <p id="lastBackupLabel" class="settings-meta">Last backup: Never</p>
 
         <div class="settings-actions">
-          <button id="openBackupFolder" class="settings-button" type="button">Open Backup Folder</button>
+          <button id="openBackupFolder" class="settings-button" type="button" data-i18n="Open Backup Folder">Open Backup Folder</button>
         </div>
       </section>
 
       <p id="settingsStatus" class="settings-status" aria-live="polite"></p>
     </main>
 
+    <script src="/translations.js"></script>
+    <script src="/i18n.js"></script>
     <script src="/settings.js"></script>
     <script src="/sync-settings.js"></script>
   </body>

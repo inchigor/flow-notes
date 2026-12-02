@@ -14,6 +14,7 @@ const importNotesButton = document.querySelector("#importNotes");
 const settingsStatus = document.querySelector("#settingsStatus");
 
 let settingsBusy = false;
+let lastBackupAt = null;
 let settingsShortcutAccelerator = "";
 
 function getTauriInvoke() {
@@ -215,7 +216,7 @@ function setNoteTextSizeValue(value) {
 
 function formatLastBackup(value) {
   if (!value) {
-    return "Never";
+    return t("Never");
   }
 
   const parsed = new Date(value);
@@ -224,7 +225,7 @@ function formatLastBackup(value) {
     return value;
   }
 
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(flowLocale.locale(), {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(parsed);
@@ -235,7 +236,8 @@ function updateLastBackupLabel(value) {
     return;
   }
 
-  lastBackupLabel.textContent = `Last backup: ${formatLastBackup(value)}`;
+  lastBackupAt = value;
+  lastBackupLabel.textContent = t("Last backup: {date}", { date: formatLastBackup(value) });
 }
 
 function applySettingsToForm(settings) {
@@ -269,11 +271,11 @@ async function handleLaunchAtLoginChange() {
       enabled: launchAtLoginInput.checked,
     });
     launchAtLoginInput.checked = Boolean(enabled);
-    setSettingsStatus(enabled ? "Launch at login enabled" : "Launch at login disabled");
+    setSettingsStatus(enabled ? t("Launch at login enabled") : t("Launch at login disabled"));
   } catch (error) {
     console.error(error);
     launchAtLoginInput.checked = !launchAtLoginInput.checked;
-    setSettingsStatus(error.message || "Could not update launch at login", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Could not update launch at login"), { error: true });
   } finally {
     setSettingsBusy(false);
   }
@@ -294,8 +296,8 @@ async function handleLaunchBehaviorChange(event) {
     setLaunchBehaviorValue(behavior);
     setSettingsStatus(
       behavior === "background"
-        ? "Login launch will start in background"
-        : "Login launch will open the main window",
+        ? t("Login launch will start in background")
+        : t("Login launch will open the main window"),
     );
   } catch (error) {
     console.error(error);
@@ -305,7 +307,7 @@ async function handleLaunchBehaviorChange(event) {
     } catch (reloadError) {
       console.error(reloadError);
     }
-    setSettingsStatus(error.message || "Could not update launch behavior", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Could not update launch behavior"), { error: true });
   } finally {
     setSettingsBusy(false);
   }
@@ -326,10 +328,10 @@ async function handleSaveShortcut() {
       shortcut: accelerator,
     });
     setShortcutAccelerator(shortcut);
-    setSettingsStatus("Shortcut updated");
+    setSettingsStatus(t("Shortcut updated"));
   } catch (error) {
     console.error(error);
-    setSettingsStatus(error.message || "Could not update shortcut", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Could not update shortcut"), { error: true });
 
     try {
       const settings = await invokeTauri("get_settings");
@@ -354,10 +356,10 @@ async function handleResetShortcut() {
   try {
     const shortcut = await invokeTauri("reset_quick_capture_shortcut");
     setShortcutAccelerator(shortcut);
-    setSettingsStatus("Shortcut reset to default");
+    setSettingsStatus(t("Shortcut reset to default"));
   } catch (error) {
     console.error(error);
-    setSettingsStatus(error.message || "Could not reset shortcut", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Could not reset shortcut"), { error: true });
     showShortcutDisplay();
   } finally {
     setSettingsBusy(false);
@@ -377,11 +379,11 @@ async function handleHideOnBlurChange() {
       enabled: hideQuickCaptureOnBlurInput.checked,
     });
     hideQuickCaptureOnBlurInput.checked = Boolean(enabled);
-    setSettingsStatus(enabled ? "Hide on focus loss enabled" : "Hide on focus loss disabled");
+    setSettingsStatus(enabled ? t("Hide on focus loss enabled") : t("Hide on focus loss disabled"));
   } catch (error) {
     console.error(error);
     hideQuickCaptureOnBlurInput.checked = !hideQuickCaptureOnBlurInput.checked;
-    setSettingsStatus(error.message || "Could not update setting", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Could not update setting"), { error: true });
   } finally {
     setSettingsBusy(false);
   }
@@ -400,7 +402,7 @@ async function handleNoteTextSizeChange(event) {
       size: event.target.value,
     });
     setNoteTextSizeValue(size);
-    setSettingsStatus("Note text size updated");
+    setSettingsStatus(t("Note text size updated"));
   } catch (error) {
     console.error(error);
     try {
@@ -409,7 +411,7 @@ async function handleNoteTextSizeChange(event) {
     } catch (reloadError) {
       console.error(reloadError);
     }
-    setSettingsStatus(error.message || "Could not update note text size", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Could not update note text size"), { error: true });
   } finally {
     setSettingsBusy(false);
   }
@@ -428,11 +430,11 @@ async function handleAutomaticBackupsChange() {
       enabled: automaticBackupsInput.checked,
     });
     automaticBackupsInput.checked = Boolean(enabled);
-    setSettingsStatus(enabled ? "Automatic backups enabled" : "Automatic backups disabled");
+    setSettingsStatus(enabled ? t("Automatic backups enabled") : t("Automatic backups disabled"));
   } catch (error) {
     console.error(error);
     automaticBackupsInput.checked = !automaticBackupsInput.checked;
-    setSettingsStatus(error.message || "Could not update automatic backups", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Could not update automatic backups"), { error: true });
   } finally {
     setSettingsBusy(false);
   }
@@ -448,10 +450,10 @@ async function handleOpenBackupFolder() {
 
   try {
     await invokeTauri("open_backup_folder");
-    setSettingsStatus("Backup folder opened");
+    setSettingsStatus(t("Backup folder opened"));
   } catch (error) {
     console.error(error);
-    setSettingsStatus(error.message || "Could not open backup folder", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Could not open backup folder"), { error: true });
   } finally {
     setSettingsBusy(false);
   }
@@ -467,10 +469,10 @@ async function exportNotesBackup() {
 
   try {
     const result = await invokeTauri("export_notes", { path: null });
-    setSettingsStatus(result.exported ? `Exported ${result.count} notes` : "Export cancelled");
+    setSettingsStatus(result.exported ? t("Exported {count}", { count: flowLocale.locale() === "ru-RU" ? result.count : flowLocale.count(result.count, "note") }) : t("Export cancelled"));
   } catch (error) {
     console.error(error);
-    setSettingsStatus(error.message || "Export failed", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Export failed"), { error: true });
   } finally {
     setSettingsBusy(false);
   }
@@ -487,11 +489,11 @@ async function importNotesBackup() {
   try {
     const result = await invokeTauri("import_notes", { path: null });
     setSettingsStatus(
-      result.imported ? `Imported ${result.added}, skipped ${result.skipped}` : "Import cancelled",
+      result.imported ? t("Imported {added}, skipped {skipped}", result) : t("Import cancelled"),
     );
   } catch (error) {
     console.error(error);
-    setSettingsStatus(error.message || "Import failed", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Import failed"), { error: true });
   } finally {
     setSettingsBusy(false);
   }
@@ -543,6 +545,25 @@ if (getTauriInvoke()) {
 
   loadSettings().catch((error) => {
     console.error(error);
-    setSettingsStatus(error.message || "Could not load settings", { error: true });
+    setSettingsStatus(flowLocale.errorText(error, "Could not load settings"), { error: true });
   });
 }
+
+const languageMenu = document.querySelector("#interfaceLanguage");
+languageMenu.value = flowLocale.preference();
+languageMenu.addEventListener("change", async () => {
+  languageMenu.disabled = true;
+  try {
+    flowLocale.apply(await invokeTauri("set_ui_language", { preference: languageMenu.value }));
+  } catch (error) {
+    languageMenu.value = flowLocale.preference();
+    setSettingsStatus(flowLocale.errorText(error, "Could not update setting"), { error: true });
+  } finally {
+    languageMenu.disabled = false;
+  }
+});
+window.addEventListener("flow-language", () => {
+  languageMenu.value = flowLocale.preference();
+  lastBackupLabel.textContent = t("Last backup: {date}", { date: formatLastBackup(lastBackupAt) });
+  setSettingsStatus("");
+});

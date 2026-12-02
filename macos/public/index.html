@@ -9,7 +9,7 @@
   </head>
   <body>
     <main class="app-shell">
-      <button class="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle sidebar" title="Toggle sidebar">
+      <button class="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle sidebar" title="Toggle sidebar" data-i18n-aria-label="Toggle sidebar" data-i18n-title="Toggle sidebar">
         <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#panel-left"></use></svg>
       </button>
 
@@ -19,28 +19,28 @@
           <h1>Flow Notes</h1>
         </header>
 
-        <section class="sidebar-search" aria-label="Search">
-          <label class="sr-only" for="searchInput">Search</label>
+        <section class="sidebar-search" aria-label="Search" data-i18n-aria-label="Search">
+          <label class="sr-only" for="searchInput" data-i18n="Search">Search</label>
           <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg>
-          <input id="searchInput" type="search" placeholder="Find a note...">
+          <input id="searchInput" type="search" placeholder="Find a note..." data-i18n-placeholder="Find a note...">
         </section>
 
-        <nav class="sidebar-nav" aria-label="Notes">
+        <nav class="sidebar-nav" aria-label="Notes" data-i18n-aria-label="Notes">
           <button class="nav-button active" type="button" data-view="all" aria-current="page">
             <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#file-text"></use></svg>
-            <span>All Notes</span>
+            <span data-i18n="All Notes">All Notes</span>
           </button>
           <button class="nav-button" type="button" data-view="favorites">
             <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#star"></use></svg>
-            <span>Favorites</span>
+            <span data-i18n="Favorites">Favorites</span>
             <span id="favoritesCount" class="nav-count" aria-hidden="true">0</span>
           </button>
         </nav>
 
         <div class="sidebar-footer">
-          <button id="openSettings" class="sidebar-settings-button" type="button" aria-label="Settings">
+          <button id="openSettings" class="sidebar-settings-button" type="button" aria-label="Settings" data-i18n-aria-label="Settings">
             <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#settings"></use></svg>
-            <span>Settings</span>
+            <span data-i18n="Settings">Settings</span>
           </button>
         </div>
       </aside>
@@ -48,13 +48,13 @@
       <section class="stream-panel">
         <header class="stream-header">
           <div class="stream-heading">
-            <h2 id="streamTitle">All Notes</h2>
+            <h2 id="streamTitle" data-i18n="All Notes">All Notes</h2>
             <span id="notesCount" class="stream-count">0 notes</span>
           </div>
           <div id="selectionActions" class="selection-actions" hidden>
-            <button id="selectAllNotes" type="button">Select all</button>
-            <button id="deleteSelectedNotes" type="button">Delete selected</button>
-            <button id="cancelSelection" type="button">Cancel</button>
+            <button id="selectAllNotes" type="button" data-i18n="Select all">Select all</button>
+            <button id="deleteSelectedNotes" type="button" data-i18n="Delete selected">Delete selected</button>
+            <button id="cancelSelection" type="button" data-i18n="Cancel">Cancel</button>
           </div>
           <time id="streamDate" class="stream-date"></time>
         </header>
@@ -63,13 +63,13 @@
         <div class="composer-region">
           <div id="selectionNotice" class="selection-notice" hidden>
             <span id="selectionMessage" role="status"></span>
-            <button id="undoDeleteNotes" type="button" hidden>Undo</button>
+            <button id="undoDeleteNotes" type="button" hidden data-i18n="Undo">Undo</button>
           </div>
           <form id="noteForm" class="composer">
-            <textarea id="noteInput" rows="1" placeholder="What's on your mind?" aria-label="Write a note"></textarea>
+            <textarea id="noteInput" rows="1" placeholder="What's on your mind?" aria-label="Write a note" data-i18n-aria-label="Write a note" data-i18n-placeholder="What's on your mind?"></textarea>
             <div class="composer-footer">
               <span id="composerWordCount" class="word-count">0 words</span>
-              <button id="saveNote" class="composer-save" type="submit" title="Save note" aria-label="Save note" disabled>
+              <button id="saveNote" class="composer-save" type="submit" title="Save note" aria-label="Save note" disabled data-i18n-aria-label="Save note" data-i18n-title="Save note">
                 <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#arrow-up"></use></svg>
               </button>
             </div>
@@ -79,16 +79,18 @@
     </main>
 
     <div id="noteMenu" class="note-context-menu" hidden>
-      <button id="selectNote" type="button">Select note</button>
+      <button id="selectNote" type="button" data-i18n="Select note">Select note</button>
     </div>
     <dialog id="deleteNotesDialog" class="delete-notes-dialog" aria-labelledby="deleteNotesTitle">
-      <h2 id="deleteNotesTitle">Delete selected notes?</h2>
+      <h2 id="deleteNotesTitle" data-i18n="Delete selected notes?">Delete selected notes?</h2>
       <p id="deleteNotesPrompt"></p>
       <form method="dialog" class="selection-actions">
-        <button value="cancel" autofocus>Cancel</button>
-        <button id="confirmDeleteNotes" value="delete">Delete</button>
+        <button value="cancel" autofocus data-i18n="Cancel">Cancel</button>
+        <button id="confirmDeleteNotes" value="delete" data-i18n="Delete">Delete</button>
       </form>
     </dialog>
+    <script src="/translations.js"></script>
+    <script src="/i18n.js"></script>
     <script src="/app.js"></script>
   </body>
 </html>
