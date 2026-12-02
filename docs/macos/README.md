@@ -86,6 +86,9 @@ The macOS app bundle is created under
 `src-tauri/target/release/bundle/macos/`, and the DMG under
 `src-tauri/target/release/bundle/dmg/`.
 
+For distribution with Google Drive sync, use the
+[release build with bundled Desktop OAuth](../sync.md#release-prerequisites).
+
 ## Data and backups
 
 Flow Notes stores its SQLite database in its macOS application-data location.

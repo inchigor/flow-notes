@@ -5,6 +5,7 @@
   "scripts": {
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
+    "tauri:release": "tauri build --features bundled-desktop-oauth",
     "app:icons": "tauri icon src-tauri/icons/icon.png"
   },
   "keywords": [],

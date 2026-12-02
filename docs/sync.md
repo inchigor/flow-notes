@@ -8,7 +8,7 @@ envelopes in the hidden `appDataFolder`, using only `drive.appdata`.
 ## Connect two devices
 
 1. Open Settings → Synchronization on either device and create a vault. Select
-   the dedicated test Google account. Save the recovery key privately.
+   the Google account you want to use on both devices. Save the recovery key privately.
 2. On the other device, select the same Google account and connect with that key.
    The authenticated vault marker prevents pairing to the wrong account or key.
    Existing local notes are included in the initial merge.
@@ -22,12 +22,27 @@ envelopes in the hidden `appDataFolder`, using only `drive.appdata`.
 ## Release prerequisites
 
 Public sync requires an external production OAuth project with Desktop and
-release-signed Android clients. The current macOS build loads its Desktop
-client from a private local JSON. A clean installation needs a release OAuth
-configuration to connect. Validate sign-in and a two-device exchange with a
-Google account outside the test-user list before publishing. If the OAuth
-project changes, rehearse moving existing test vaults while preserving local
-notes and keeping the original vault available until migration is verified.
+release-signed Android clients and only the `drive.appdata` scope. Link the
+[privacy policy](privacy.md) and [terms of use](terms.md) from the app homepage
+on the authorized domain. Complete the Google Auth Platform Branding and
+Audience setup. Validate sign-in and a two-device exchange with a Google
+account outside the test-user list before publishing.
+
+Build the public macOS installer from `macos/` with the Desktop app client used
+by the existing linked vaults. Using the same client ID preserves the
+compatibility of their existing Google refresh tokens. Keep the downloaded
+Desktop app JSON outside Git with permissions `600`.
+
+```sh
+FLOW_NOTES_RELEASE_DESKTOP_JSON=/absolute/private/path/desktop.json npm run tauri:release
+```
+
+The build embeds only the public Desktop client's `client_id` and the
+`client_secret` parameter Google requires for this client. The app uses PKCE and
+the system browser. Users can connect without a configuration file. User tokens
+and recovery keys remain in platform storage. Keep development clients in a
+separate OAuth project. If the production project changes, verify an explicit
+vault migration before replacing either release client.
 
 ## Isolated test builds
 

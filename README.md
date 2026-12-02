@@ -54,6 +54,8 @@ Each app stores notes in a local SQLite database and works offline. Flow Notes i
 
 Flow Notes 2.0.0 adds [optional encrypted Google Drive sync](docs/sync.md) across macOS and Android. Synchronization starts only when you connect a vault. Note revisions are encrypted on your device, and a recovery key connects your other device.
 
+[Privacy policy](docs/privacy.md) · [Terms of use](docs/terms.md)
+
 <details>
 <summary>Build from source</summary>
 
@@ -70,6 +72,7 @@ CI=true npm run tauri:build
 ```
 
 [macOS setup, more screenshots, and changelog](docs/macos/README.md)
+· [Packaging the macOS release with Google Drive sync](docs/sync.md#release-prerequisites)
 
 ### Android
 

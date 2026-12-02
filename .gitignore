@@ -20,6 +20,7 @@ local.properties
 key.properties
 keystore.properties
 signing.properties
+client_secret_*.json
 *.jks
 *.keystore
 *.p12

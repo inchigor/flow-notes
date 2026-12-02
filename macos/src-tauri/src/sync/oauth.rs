@@ -1,7 +1,10 @@
+#[cfg(not(feature = "bundled-desktop-oauth"))]
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+#[cfg(not(feature = "bundled-desktop-oauth"))]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(not(feature = "bundled-desktop-oauth"))]
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -134,6 +137,15 @@ pub fn refresh(http: &Client, refresh_token: &str) -> Result<String> {
     Ok(token.access_token)
 }
 
+#[cfg(feature = "bundled-desktop-oauth")]
+fn read_config() -> Result<InstalledClient> {
+    let data = include_str!(concat!(env!("OUT_DIR"), "/desktop-oauth.json"));
+    let config: DesktopConfig =
+        serde_json::from_str(data).map_err(|_| "Desktop OAuth client credentials are missing or invalid")?;
+    Ok(config.installed)
+}
+
+#[cfg(not(feature = "bundled-desktop-oauth"))]
 fn read_config() -> Result<InstalledClient> {
     let path = std::env::var_os("FLOW_NOTES_SYNC_DESKTOP_JSON")
         .map(std::path::PathBuf::from)
@@ -248,4 +260,12 @@ fn callback_code(line: &str, state: &str) -> Option<Result<String>> {
         Some(code) if !code.is_empty() && codes.next().is_none() => Ok(code.to_owned()),
         _ => Err("Invalid OAuth callback parameters".into()),
     })
+}
+
+#[cfg(all(test, feature = "bundled-desktop-oauth"))]
+#[test]
+fn release_oauth_uses_bundled_desktop_client() {
+    let client = read_config().expect("Release OAuth must work without a runtime JSON");
+    assert!(client.client_id.ends_with(".apps.googleusercontent.com"));
+    assert!(!client.client_secret.is_empty());
 }
