@@ -64,11 +64,12 @@ async function load(name) {
     body: new Element(),
     addEventListener(name, listener) { documentListeners[name] = listener; },
   };
-  const window = { getSelection: () => ({ isCollapsed: selectionCollapsed }), __TAURI__: {
+  const window = { addEventListener() {}, getSelection: () => ({ isCollapsed: selectionCollapsed }), __TAURI__: {
     event: { listen: async (name, listener) => { eventListeners[name] = listener; } },
     core: { invoke: async (command, args) => {
       calls.push({ command, args });
       if (command === "get_settings") return {};
+      if (command === "get_ui_language") return { preference: "en", language: "en" };
       if (command === "get_notes") return importedNotes;
       if (command === "delete_notes") {
         deletedNotes = importedNotes.filter((note) => args.ids.includes(note.id));
@@ -91,8 +92,10 @@ async function load(name) {
     localStorage: { getItem: () => "", setItem() {}, removeItem() {} },
     requestAnimationFrame: (callback) => callback(),
   });
-  const source = path.join(__dirname, "..", "public", `${name}.js`);
-  vm.runInContext(fs.readFileSync(source, "utf8"), context, { filename: source });
+  for (const script of ["translations", "i18n", name]) {
+    const source = path.join(__dirname, "..", "public", `${script}.js`);
+    vm.runInContext(fs.readFileSync(source, "utf8"), context, { filename: source });
+  }
   await new Promise((resolve) => setImmediate(resolve));
   return {
     elements,

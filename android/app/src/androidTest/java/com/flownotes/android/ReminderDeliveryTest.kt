@@ -32,6 +32,8 @@ class ReminderDeliveryTest {
             assertFalse(manager.activeNotifications.any { it.tag == id })
             withTimeout(18_000) {
                 while (app.notes.snapshot().find { it.id == id }?.pendingReminder != null) delay(100)
+                // Android posts notifications asynchronously, even after the database is updated.
+                while (manager.activeNotifications.none { it.tag == id }) delay(100)
             }
             val card = manager.activeNotifications.single { it.tag == id }.notification
             assertNotNull(card.contentIntent)

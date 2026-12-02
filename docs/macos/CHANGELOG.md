@@ -1,5 +1,11 @@
 # macOS changelog
 
+## 2.0.0 (unreleased)
+
+- Optional, end-to-end encrypted Google Drive synchronization with Android.
+- Connect a second device with a recovery key, synchronize manually or automatically, and keep both copies of conflicting edits.
+- Russian and English interfaces with a system-language option and live switching.
+
 ## 1.2.0 - 2026-12-01
 
 - Open HTTP and HTTPS links in notes in the default browser.

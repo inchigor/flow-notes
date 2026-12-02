@@ -50,7 +50,9 @@
 
 ## Your notes stay on your device
 
-Each app stores notes in a local SQLite database. Flow Notes has no account system, telemetry, or automatic cloud sync. To move notes between devices, export a [portable JSON file](shared/README.md) and choose where to save or send it.
+Each app stores notes in a local SQLite database and works offline. Flow Notes includes no telemetry. You can move notes between devices with a [portable JSON file](shared/README.md).
+
+Flow Notes 2.0.0 adds [optional encrypted Google Drive sync](docs/sync.md) across macOS and Android. Synchronization starts only when you connect a vault. Note revisions are encrypted on your device, and a recovery key connects your other device.
 
 <details>
 <summary>Build from source</summary>

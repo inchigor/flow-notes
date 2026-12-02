@@ -1,4 +1,4 @@
-# Google Drive synchronization development builds
+# Encrypted Google Drive synchronization
 
 Sync is off by default. Each device uses its local SQLite database. After linking,
 changes made offline or while paused are retained in the local journal. A resumed
@@ -18,6 +18,16 @@ envelopes in the hidden `appDataFolder`, using only `drive.appdata`.
 4. Use **Pause sync** to stop network activity. Reconnect if the Google grant expires.
    The recovery key is held by macOS Keychain or wrapped by Android Keystore.
    Two offline devices can each deliver a scheduled reminder.
+
+## Release prerequisites
+
+Public sync requires an external production OAuth project with Desktop and
+release-signed Android clients. The current macOS build loads its Desktop
+client from a private local JSON. A clean installation needs a release OAuth
+configuration to connect. Validate sign-in and a two-device exchange with a
+Google account outside the test-user list before publishing. If the OAuth
+project changes, rehearse moving existing test vaults while preserving local
+notes and keeping the original vault available until migration is verified.
 
 ## Isolated test builds
 
