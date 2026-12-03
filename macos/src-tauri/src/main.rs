@@ -80,6 +80,13 @@ struct UiLanguage {
 #[derive(Default)]
 struct LocalizedMenus(Mutex<Vec<(MenuItem<tauri::Wry>, &'static str)>>);
 
+#[cfg(target_os = "macos")]
+struct EditMenu {
+    submenu: Submenu<tauri::Wry>,
+    items: Vec<(tauri::menu::PredefinedMenuItem<tauri::Wry>, &'static str)>,
+}
+
+
 fn read_ui_language(db: &Connection) -> Result<UiLanguage, String> {
     let preference = get_setting(db, SETTING_UI_LANGUAGE)?
         .filter(|value| matches!(value.as_str(), "system" | "en" | "ru"))
@@ -104,6 +111,13 @@ fn current_language(app: &AppHandle) -> &'static str {
 fn update_native_language(app: &AppHandle, language: &str) {
     if let Ok(items) = app.state::<LocalizedMenus>().0.lock() {
         for (item, key) in items.iter() {
+            let _ = item.set_text(i18n::text(language, key));
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(menu) = app.try_state::<EditMenu>() {
+        let _ = menu.submenu.set_text(if language == "ru" { "Правка" } else { "Edit" });
+        for (item, key) in &menu.items {
             let _ = item.set_text(i18n::text(language, key));
         }
     }
@@ -1143,7 +1157,24 @@ fn setup_app_menu(app: &mut tauri::App) -> tauri::Result<()> {
         true,
         &[&settings, &quit],
     )?;
-    let menu = Menu::with_items(app, &[&app_menu])?;
+    use tauri::menu::PredefinedMenuItem;
+
+    // AppKit dispatches the standard editing shortcuts through the menu to the
+    // focused responder, including the WKWebView in Quick Capture.
+    let items = vec![
+        (PredefinedMenuItem::undo(app, None)?, "Undo"),
+        (PredefinedMenuItem::redo(app, None)?, "Redo"),
+        (PredefinedMenuItem::cut(app, None)?, "Cut"),
+        (PredefinedMenuItem::copy(app, None)?, "Copy"),
+        (PredefinedMenuItem::paste(app, None)?, "Paste"),
+        (PredefinedMenuItem::select_all(app, None)?, "Select all"),
+    ];
+    let edit_menu = Submenu::new(app, "Edit", true)?;
+    for (item, _) in &items {
+        edit_menu.append(item)?;
+    }
+    let menu = Menu::with_items(app, &[&app_menu, &edit_menu])?;
+    app.manage(EditMenu { submenu: edit_menu, items });
     app.set_menu(menu)?;
     app.state::<LocalizedMenus>().0.lock().unwrap().extend([(settings, "Settings…"), (quit, "Quit Flow Notes")]);
 

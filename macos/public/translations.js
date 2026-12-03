@@ -1,4 +1,8 @@
 globalThis.flowRussian = {
+  "Paste": "Вставить",
+  "Copy": "Копировать",
+  "Cut": "Вырезать",
+  "Redo": "Повторить",
   "Choose image": "Выбрать изображение",
   "Open image": "Открыть изображение",
   "Photo": "Фото",
