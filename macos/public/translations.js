@@ -1,4 +1,17 @@
 globalThis.flowRussian = {
+  "Choose image": "Выбрать изображение",
+  "Open image": "Открыть изображение",
+  "Photo": "Фото",
+  "Close": "Закрыть",
+  "Actual size": "Фактический размер",
+  "Could not save this image": "Не удалось сохранить изображение",
+  "Could not open this image": "Не удалось открыть изображение",
+  "Loading image…": "Загрузка изображения…",
+  "Note deleted.": "Заметка удалена.",
+  "Export text notes (JSON)": "Экспорт текстовых заметок (JSON)",
+  "Import JSON or ZIP": "Импорт JSON или ZIP",
+  "Export backup with images": "Экспорт копии с изображениями",
+
   "Toggle sidebar": "Показать или скрыть боковую панель",
   "Search": "Поиск",
   "Find a note...": "Найти заметку",

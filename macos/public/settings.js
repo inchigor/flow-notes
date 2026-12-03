@@ -10,6 +10,7 @@ const automaticBackupsInput = document.querySelector("#automaticBackups");
 const lastBackupLabel = document.querySelector("#lastBackupLabel");
 const openBackupFolderButton = document.querySelector("#openBackupFolder");
 const exportNotesButton = document.querySelector("#exportNotes");
+const exportImageBackupButton = document.querySelector("#exportImageBackup");
 const importNotesButton = document.querySelector("#importNotes");
 const settingsStatus = document.querySelector("#settingsStatus");
 
@@ -76,6 +77,7 @@ function setSettingsBusy(isBusy) {
   }
 
   exportNotesButton.disabled = isBusy;
+  exportImageBackupButton.disabled = isBusy;
   importNotesButton.disabled = isBusy;
 
   updateLaunchBehaviorAvailability();
@@ -459,7 +461,7 @@ async function handleOpenBackupFolder() {
   }
 }
 
-async function exportNotesBackup() {
+async function exportNotesBackup(includeImages = false) {
   if (settingsBusy) {
     return;
   }
@@ -468,7 +470,7 @@ async function exportNotesBackup() {
   setSettingsStatus("");
 
   try {
-    const result = await invokeTauri("export_notes", { path: null });
+    const result = await invokeTauri(includeImages ? "export_image_backup" : "export_notes", { path: null });
     setSettingsStatus(result.exported ? t("Exported {count}", { count: flowLocale.locale() === "ru-RU" ? result.count : flowLocale.count(result.count, "note") }) : t("Export cancelled"));
   } catch (error) {
     console.error(error);
@@ -500,7 +502,8 @@ async function importNotesBackup() {
 }
 
 if (getTauriInvoke()) {
-  exportNotesButton.addEventListener("click", exportNotesBackup);
+  exportNotesButton.addEventListener("click", () => exportNotesBackup());
+  exportImageBackupButton.addEventListener("click", () => exportNotesBackup(true));
   importNotesButton.addEventListener("click", importNotesBackup);
   launchAtLoginInput.addEventListener("change", handleLaunchAtLoginChange);
   launchBehaviorInputs.forEach((input) => {

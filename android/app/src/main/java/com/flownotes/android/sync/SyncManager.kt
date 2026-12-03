@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.flownotes.android.FlowNotesApplication
+import com.flownotes.android.data.NoteImages
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
@@ -97,7 +98,7 @@ internal class SyncManager(
         secrets.store(vault)
         journal.enable(vault.id)
         schedule()
-        transfer(journal, drive, vault, ::applyNotes)
+        transfer(journal, drive, vault, app.images, ::applyNotes)
     }
 
     suspend fun setEnabled(enable: Boolean) = action {
@@ -127,7 +128,7 @@ internal class SyncManager(
             ?: throw SyncFailure("Google access needs attention. Reconnect in Sync settings.")
         repeat(2) { attempt ->
             try {
-                transfer(journal, SyncDrive(token), vault, ::applyNotes)
+                transfer(journal, SyncDrive(token), vault, app.images, ::applyNotes)
                 return@action
             } catch (failure: SyncFailure) {
                 if (attempt != 0 || !failure.unauthorized) throw failure
@@ -140,8 +141,13 @@ internal class SyncManager(
         }
     }
 
-    private suspend fun applyNotes(changes: List<Pair<String, SyncOperation>>): Set<String> =
-        app.reminders.mutate(cancelledNotes = { it }) { journal.apply(changes) }
+    private suspend fun applyNotes(
+        changes: List<Pair<String, SyncOperation>>, contains: ((String) -> Boolean)?,
+    ): Set<String> = app.reminders.mutate(cancelledNotes = { it }) { journal.applyVerified(changes, contains) }
+
+    suspend fun collectImages() = app.images.gate.withLock {
+        app.images.collect(journal.imageIds(includePending = true) + app.images.undo.values)
+    }
 
     private suspend fun action(operation: suspend () -> Unit) = withContext(Dispatchers.IO) {
         gate.withLock {
@@ -194,19 +200,72 @@ internal suspend fun transfer(
     journal: SyncJournal,
     storage: SyncStorage,
     vault: SyncVault,
-    apply: suspend (List<Pair<String, SyncOperation>>) -> Set<String> = journal::apply,
+    images: NoteImages? = null,
+    apply: suspend (List<Pair<String, SyncOperation>>, ((String) -> Boolean)?) -> Set<String> = journal::applyVerified,
 ) {
     val context = kotlin.coroutines.coroutineContext
     val known = journal.seen()
     val files = storage.list(vault.prefix)
     val marker = verifyMarker(storage, vault, files)
+    val textChanges = downloadOperations(storage, vault, known, vault.prefix, files.filterNot { it.name == marker })
+    if (textChanges.isNotEmpty()) apply(textChanges, null)
+    for (op in journal.pending()) {
+        context.ensureActive()
+        uploadOperation(journal, storage, vault, op)
+    }
+
+    if (images != null) {
+        val changes = downloadOperations(storage, vault, known, vault.imagePrefix, storage.list(vault.imagePrefix))
+        var blobs: List<RemoteFile>? = null
+        suspend fun blobList(): List<RemoteFile> = blobs ?: storage.list(vault.blobPrefix).also { blobs = it }
+
+        try {
+            images.gate.withLock { apply(changes, images::contains) }
+        } catch (missing: MissingImages) {
+            val entries = blobList()
+            for (id in missing.ids) {
+                context.ensureActive()
+                val data = downloadImage(storage, vault, entries, id)
+                images.gate.withLock { data.inputStream().use { images.install(it, id) } }
+            }
+            images.gate.withLock { apply(changes, images::contains) }
+        }
+
+        val verified = mutableSetOf<String>()
+        for (op in journal.pending(2)) {
+            context.ensureActive()
+            val id = op.note?.image
+            if (id != null && verified.add(id)) {
+                val name = vault.blobName(id)
+                val entries = blobList()
+                if (entries.none { it.name == name }) {
+                    val bytes = images.gate.withLock { images.bytes(id) }
+                    storage.upload(name, vault.encryptImage(id, bytes))
+                } else {
+                    downloadImage(storage, vault, entries, id)
+                }
+            }
+            uploadOperation(journal, storage, vault, op)
+        }
+    }
+
+    journal.recordSuccess()
+}
+
+private suspend fun downloadOperations(
+    storage: SyncStorage,
+    vault: SyncVault,
+    known: Map<String, String>,
+    prefix: String,
+    files: List<RemoteFile>,
+): List<Pair<String, SyncOperation>> {
+    val context = kotlin.coroutines.coroutineContext
     val downloaded = mutableListOf<Pair<String, SyncOperation>>()
     val ids = mutableMapOf<String, String>()
     for (file in files) {
         context.ensureActive()
-        if (file.name == marker) continue
-        if (!file.name.startsWith(vault.prefix)) throw SyncFailure("Unexpected sync filename")
-        val expected = file.name.removePrefix(vault.prefix)
+        if (!file.name.startsWith(prefix)) throw SyncFailure("Unexpected sync filename")
+        val expected = file.name.removePrefix(prefix)
         val previous = ids.put(file.id, expected)
         if (previous != null) {
             if (previous != expected) throw SyncFailure("Conflicting Drive file metadata")
@@ -215,13 +274,27 @@ internal suspend fun transfer(
         if (known[file.id] == expected) continue
         downloaded.add(file.id to vault.decrypt(file.name, storage.download(file)))
     }
-    if (downloaded.isNotEmpty()) apply(downloaded)
-    for (op in journal.pending()) {
-        context.ensureActive()
-        val file = storage.upload(vault.prefix + op.id, vault.encrypt(op))
-        journal.recordUpload(op, file)
+    return downloaded
+}
+
+private fun downloadImage(storage: SyncStorage, vault: SyncVault, entries: List<RemoteFile>, id: String): ByteArray {
+    val name = vault.blobName(id)
+    var error: Exception = SyncFailure("An image is waiting for its encrypted original", retryable = true)
+    for (file in entries.filter { it.name == name }) {
+        try {
+            return vault.decryptImage(id, name, storage.download(file))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure
+        }
     }
-    journal.recordSuccess()
+    throw error
+}
+
+private suspend fun uploadOperation(journal: SyncJournal, storage: SyncStorage, vault: SyncVault, op: SyncOperation) {
+    val file = storage.upload(vault.operationName(op), vault.encrypt(op))
+    journal.recordUpload(op, file)
 }
 
 private fun verifyMarker(storage: SyncStorage, vault: SyncVault, files: List<RemoteFile>): String {

@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "notes", indices = [Index(value = ["createdAt", "id"]), Index("remindAt")])
@@ -21,6 +23,7 @@ data class Note(
     val favorite: Boolean = false,
     val remindAt: Long? = null,
     val reminderFinishedAt: Long? = null,
+    val image: String? = null,
 ) {
     val pendingReminder: Long? get() = remindAt.takeIf { reminderFinishedAt == null }
 }
@@ -70,9 +73,15 @@ interface NoteDao {
     suspend fun finishReminder(id: String, at: Long, now: Long)
 }
 
-@Database(entities = [Note::class], version = 1, exportSchema = true)
+@Database(entities = [Note::class], version = 2, exportSchema = true)
 abstract class NotesDatabase : RoomDatabase() {
     abstract fun notes(): NoteDao
+}
+
+internal val imagesMigration = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE notes ADD COLUMN image TEXT")
+    }
 }
 
 data class ImportResult(val added: Int, val skipped: Int)
@@ -81,15 +90,16 @@ class NoteStore(private val database: NotesDatabase) {
     private val dao = database.notes()
     val notes = dao.observeAll()
 
-    suspend fun create(id: String, text: String, now: Long = System.currentTimeMillis()) {
+    suspend fun create(id: String, text: String, now: Long = System.currentTimeMillis(), image: String? = null) {
         val body = text.trim()
-        require(body.isNotEmpty())
-        dao.insert(listOf(Note(id, body, now, now)))
+        require((image == null || imageIdPattern.matches(image)) && (body.isNotEmpty() || image != null))
+        dao.insert(listOf(Note(id, body, now, now, image = image)))
     }
 
-    suspend fun edit(id: String, text: String) {
+    suspend fun edit(id: String, text: String) = database.withTransaction {
         val body = text.trim()
-        require(body.isNotEmpty())
+        val note = dao.findAll(listOf(id)).singleOrNull() ?: return@withTransaction
+        require(body.isNotEmpty() || note.image != null)
         dao.edit(id, body, System.currentTimeMillis())
     }
 

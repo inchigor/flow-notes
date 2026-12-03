@@ -19,6 +19,15 @@ envelopes in the hidden `appDataFolder`, using only `drive.appdata`.
    The recovery key is held by macOS Keychain or wrapped by Android Keystore.
    Two offline devices can each deliver a scheduled reminder.
 
+## Image notes and 2.0.0
+
+Image-capable clients use the same account and recovery key as 2.0.0.
+Text notes continue to synchronize with 2.0.0 clients. Photos and their
+comments appear on image-capable clients. Each original is encrypted before
+upload and verified before the receiving client displays the note. See the
+[image protocol](../shared/sync/PROTOCOL.md#image-notes) for the upload order,
+retries, and how local files and Drive history are retained.
+
 ## Release prerequisites
 
 Public sync requires an external production OAuth project with Desktop and

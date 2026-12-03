@@ -6,6 +6,7 @@
     <title data-i18n="Quick Capture">Quick Capture</title>
     <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/quick-capture.css">
+    <link rel="stylesheet" href="/images.css">
   </head>
   <body>
     <form id="captureForm" class="capture-shell">
@@ -25,7 +26,11 @@
         autofocus
        data-i18n-aria-label="Write a note" data-i18n-placeholder="Write a note…"></textarea>
       <div class="capture-footer">
+        <button id="chooseImage" class="image-action" type="button" aria-label="Choose image" title="Choose image" data-i18n-aria-label="Choose image" data-i18n-title="Choose image">
+          <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#photo"></use></svg>
+        </button>
         <span id="captureWordCount" class="word-count">0 words</span>
+        <span id="captureImageStatus" role="status"></span>
         <button id="saveCapture" class="capture-save" type="submit" title="Save note" aria-label="Save note" disabled data-i18n-aria-label="Save note" data-i18n-title="Save note">
           <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#arrow-up"></use></svg>
         </button>
@@ -34,6 +39,7 @@
     </form>
     <script src="/translations.js"></script>
     <script src="/i18n.js"></script>
+    <script src="/images.js"></script>
     <script src="/quick-capture.js"></script>
   </body>
 </html>

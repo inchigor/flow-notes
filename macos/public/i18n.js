@@ -30,7 +30,7 @@
     for (const node of document.querySelectorAll("[data-i18n]")) {
       node.textContent = t(node.dataset.i18n);
     }
-    for (const attr of ["aria-label", "placeholder", "title"]) {
+    for (const attr of ["aria-label", "alt", "placeholder", "title"]) {
       for (const node of document.querySelectorAll(`[data-i18n-${attr}]`)) {
         node.setAttribute(attr, t(node.getAttribute(`data-i18n-${attr}`)));
       }

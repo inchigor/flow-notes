@@ -42,11 +42,12 @@
 ## Capture and find
 
 - **Quick Capture** puts a new note one shortcut away.
+- **Photo notes** can stand alone or include a comment. On Android, take a photo, choose from the gallery, or share an image to Flow Notes. On macOS, paste, drop, or pick an image. Quick Capture accepts photos on both platforms.
 - **Search and favorites** bring important notes back into view.
 - **Reminders** let you return to a thought at the right time.
 - **Clickable links** open HTTP and HTTPS URLs in your browser.
 - **Multi-select and undo** let you clear several notes together and restore them if needed.
-- **JSON import and export** let you back up your notes or move them between macOS and Android.
+- **JSON and ZIP backups** let you move text notes or a library with original images between macOS and Android.
 
 ## Your notes stay on your device
 

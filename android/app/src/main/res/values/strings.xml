@@ -60,13 +60,13 @@
     <string name="language_en">English</string>
     <string name="language_ru">Русский</string>
     <string name="data">Data</string>
-    <string name="import_json">Import JSON</string>
-    <string name="export_json">Export JSON</string>
+    <string name="import_json">Import JSON or ZIP</string>
+    <string name="export_json">Export text notes (JSON)</string>
     <string name="import_error">Couldn’t read this Flow Notes file. Your notes were kept.</string>
     <string name="export_error">Couldn’t write the file.</string>
     <string name="import_result">Added %1$d · Skipped %2$d</string>
     <string name="export_result">Exported %1$d</string>
-    <string name="export_details">JSON works with Flow Notes for macOS. Anyone with the exported file can read its notes.</string>
+    <string name="export_details">JSON works with older versions. A ZIP backup includes original images.</string>
     <string name="select_note">Select</string>
     <string name="share_note">Share</string>
     <string name="select_all">Select all</string>
@@ -95,4 +95,11 @@
     <string name="sync_reconnect">Reconnect Google Drive</string>
     <string name="sync_error">Sync could not finish</string>
     <string name="sync_auth_error">Google authorization was cancelled or failed</string>
+    <string name="take_photo">Take photo</string>
+    <string name="choose_image">Choose image</string>
+    <string name="open_image">Open image</string>
+    <string name="photo">Photo</string>
+    <string name="image_save_error">Could not save this image</string>
+    <string name="image_open_error">Could not open this image</string>
+    <string name="export_images">Export backup with images</string>
 </resources>

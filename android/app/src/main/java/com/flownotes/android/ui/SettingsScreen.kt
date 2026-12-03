@@ -85,6 +85,21 @@ internal fun SettingsScreen(
         }
     }
 
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null && !busy) {
+            busy = true
+            scope.launch {
+                try {
+                    perform(context, message, R.string.export_error) {
+                        message(context.getString(R.string.export_result, model.export(uri, includeImages = true)))
+                    }
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         PageHeader(stringResource(R.string.settings), onBack)
         Column(
@@ -153,6 +168,11 @@ internal fun SettingsScreen(
                     modifier = Modifier.padding(start = 4.dp),
                     enabled = !busy,
                 ) { Text(stringResource(R.string.export_json)) }
+                TextButton(
+                    onClick = { exportBackup.launch("flow-notes-backup-${LocalDate.now()}.zip") },
+                    enabled = !busy,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                ) { Text(stringResource(R.string.export_images)) }
             }
         }
     }

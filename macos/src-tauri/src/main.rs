@@ -1,3 +1,5 @@
+mod image_backup;
+mod images;
 mod i18n;
 mod sync;
 
@@ -58,6 +60,8 @@ const ENV_FORCE_AUTOMATIC_BACKUP: &str = "FLOW_NOTES_FORCE_AUTOMATIC_BACKUP";
 
 struct AppState {
     db: Mutex<Connection>,
+    images: images::ImageStore,
+    image_picker_open: AtomicBool,
     is_quitting: AtomicBool,
     quick_capture_shortcut: Mutex<String>,
     hide_quick_capture_on_blur: AtomicBool,
@@ -143,6 +147,8 @@ struct Note {
     updated_at: String,
     favorite: bool,
     remind_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    image: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -154,6 +160,8 @@ struct BackupNote {
     favorite: i64,
     #[serde(default)]
     remind_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -247,9 +255,11 @@ fn create_schema(db: &Connection) -> Result<(), String> {
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| error.to_string())?;
 
-    if !columns.iter().any(|column| column == "remind_at") {
-        db.execute("ALTER TABLE notes ADD COLUMN remind_at TEXT", [])
-            .map_err(|error| error.to_string())?;
+    for column in ["remind_at", "image"] {
+        if !columns.iter().any(|existing| existing == column) {
+            db.execute(&format!("ALTER TABLE notes ADD COLUMN {column} TEXT"), [])
+                .map_err(|error| error.to_string())?;
+        }
     }
 
     Ok(())
@@ -418,6 +428,7 @@ fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<Note> {
         updated_at: row.get(3)?,
         favorite: favorite != 0,
         remind_at: row.get(5)?,
+        image: row.get(6)?,
     })
 }
 
@@ -431,6 +442,7 @@ fn row_to_backup_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<BackupNote> {
         updated_at: row.get(3)?,
         favorite: if favorite == 0 { 0 } else { 1 },
         remind_at: row.get(5)?,
+        image: row.get(6)?,
     })
 }
 
@@ -438,7 +450,7 @@ fn select_backup_notes(db: &Connection) -> Result<Vec<BackupNote>, String> {
     let mut statement = db
         .prepare(
             "
-            SELECT id, text, created_at, updated_at, favorite, remind_at
+            SELECT id, text, created_at, updated_at, favorite, remind_at, image
             FROM notes
             ORDER BY created_at ASC
             ",
@@ -454,10 +466,11 @@ fn select_backup_notes(db: &Connection) -> Result<Vec<BackupNote>, String> {
     Ok(notes)
 }
 
-fn validate_backup_notes(notes: &[BackupNote]) -> Result<(), String> {
+fn validate_backup_notes(notes: &[BackupNote], with_images: bool) -> Result<(), String> {
     for note in notes {
         if note.id.trim().is_empty()
-            || note.text.trim().is_empty()
+            || (note.text.trim().is_empty() && note.image.is_none())
+            || note.image.as_ref().is_some_and(|id| !with_images || !images::valid_id(id))
             || note.created_at.trim().is_empty()
             || note.updated_at.trim().is_empty()
         {
@@ -469,7 +482,7 @@ fn validate_backup_notes(notes: &[BackupNote]) -> Result<(), String> {
 }
 
 fn export_notes_to_path(db: &Connection, path: &Path) -> Result<usize, String> {
-    let notes = select_backup_notes(db)?;
+    let notes: Vec<_> = select_backup_notes(db)?.into_iter().filter(|note| note.image.is_none()).collect();
     let json = serde_json::to_string_pretty(&notes).map_err(|error| error.to_string())?;
 
     fs::write(path, json).map_err(|error| error.to_string())?;
@@ -478,11 +491,22 @@ fn export_notes_to_path(db: &Connection, path: &Path) -> Result<usize, String> {
 
 fn import_notes_from_path(db: &mut Connection, path: &Path) -> Result<ImportResult, String> {
     let contents = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    let notes: Vec<BackupNote> = serde_json::from_str(&contents)
-        .map_err(|error| format!("Malformed backup JSON: {error}"))?;
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum LegacyImport {
+        Notes(Vec<BackupNote>),
+        Backup(AutomaticBackupFile),
+    }
+    let notes = match serde_json::from_str(&contents).map_err(|error| format!("Malformed backup JSON: {error}"))? {
+        LegacyImport::Notes(notes) => notes,
+        LegacyImport::Backup(backup) if backup.version == 1 && backup.format == AUTOMATIC_BACKUP_FORMAT => backup.notes,
+        _ => return Err("Invalid backup format".into()),
+    };
+    validate_backup_notes(&notes, false)?;
+    import_backup_notes(db, notes)
+}
 
-    validate_backup_notes(&notes)?;
-
+fn import_backup_notes(db: &mut Connection, notes: Vec<BackupNote>) -> Result<ImportResult, String> {
     let total = notes.len();
     let transaction = db.transaction().map_err(|error| error.to_string())?;
     let mut added = 0usize;
@@ -491,8 +515,8 @@ fn import_notes_from_path(db: &mut Connection, path: &Path) -> Result<ImportResu
         let mut statement = transaction
             .prepare(
                 "
-                INSERT OR IGNORE INTO notes (id, text, created_at, updated_at, favorite, remind_at)
-                VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                INSERT OR IGNORE INTO notes (id, text, created_at, updated_at, favorite, remind_at, image)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                 ",
             )
             .map_err(|error| error.to_string())?;
@@ -505,7 +529,8 @@ fn import_notes_from_path(db: &mut Connection, path: &Path) -> Result<ImportResu
                     note.created_at,
                     note.updated_at,
                     if note.favorite == 0 { 0 } else { 1 },
-                    note.remind_at
+                    note.remind_at,
+                    note.image
                 ])
                 .map_err(|error| error.to_string())?;
             added += changed;
@@ -535,7 +560,7 @@ fn automatic_backup_file_name() -> String {
 fn is_automatic_backup_file_name(name: &str) -> bool {
     let Some(stem) = name
         .strip_prefix("flow-notes-backup-")
-        .and_then(|value| value.strip_suffix(".json"))
+        .and_then(|value| value.strip_suffix(".json").or_else(|| value.strip_suffix(".zip")))
     else {
         return false;
     };
@@ -646,10 +671,14 @@ fn run_automatic_backup(app_data_dir: &Path, db: &Connection) -> Result<PathBuf,
 
     let backup = build_automatic_backup(db)?;
     let created_at = backup.created_at.clone();
-    let json = serde_json::to_string_pretty(&backup).map_err(|error| error.to_string())?;
-    let path = backups_dir.join(automatic_backup_file_name());
-
-    write_file_atomically(&path, &json)?;
+    let mut path = backups_dir.join(automatic_backup_file_name());
+    if backup.notes.iter().any(|note| note.image.is_some()) {
+        path.set_extension("zip");
+        image_backup::write(&path, backup, &images::ImageStore::new(app_data_dir)?)?;
+    } else {
+        let json = serde_json::to_string_pretty(&backup).map_err(|error| error.to_string())?;
+        write_file_atomically(&path, &json)?;
+    }
     set_setting(db, SETTING_LAST_AUTOMATIC_BACKUP_AT, &created_at)?;
     prune_automatic_backups(&backups_dir)?;
 
@@ -688,12 +717,16 @@ fn maybe_run_automatic_backup(app: &AppHandle) {
 
 fn start_automatic_backup_scheduler(app: &AppHandle) {
     let app_handle = app.clone();
-    maybe_run_automatic_backup(&app_handle);
+    let collect = |app: &AppHandle| {
+        if let Some(state) = app.try_state::<AppState>() {
+            if let Err(error) = sync::collect_images(&state) {
+                eprintln!("Image cleanup failed: {error}");
+            }
+        }
+    };
 
     std::thread::spawn(move || {
         loop {
-            std::thread::sleep(AUTOMATIC_BACKUP_CHECK_INTERVAL);
-
             if app_handle
                 .try_state::<AppState>()
                 .map(|state| state.is_quitting.load(Ordering::SeqCst))
@@ -703,6 +736,8 @@ fn start_automatic_backup_scheduler(app: &AppHandle) {
             }
 
             maybe_run_automatic_backup(&app_handle);
+            collect(&app_handle);
+            std::thread::sleep(AUTOMATIC_BACKUP_CHECK_INTERVAL);
         }
     });
 }
@@ -712,7 +747,7 @@ fn select_due_reminder_notes(db: &Connection) -> Result<Vec<Note>, String> {
     let mut stmt = db
         .prepare(
             "
-            SELECT id, text, created_at, updated_at, favorite, remind_at
+            SELECT id, text, created_at, updated_at, favorite, remind_at, image
             FROM notes
             WHERE remind_at IS NOT NULL AND remind_at <= ?1
             ORDER BY remind_at ASC
@@ -761,8 +796,14 @@ fn deliver_due_reminder(app: &AppHandle, note: Note) -> Result<(), String> {
             if current.remind_at != note.remind_at || current.remind_at.is_none() {
                 return Ok(());
             }
+            let language = read_ui_language(&db)?.language;
+            let body = if current.text.is_empty() && current.image.is_some() {
+                i18n::text(language, "Photo")
+            } else {
+                &current.text
+            };
             app_for_main.notification().builder()
-                .title(i18n::text(read_ui_language(&db)?.language, "Flow Notes Reminder")).body(&current.text)
+                .title(i18n::text(language, "Flow Notes Reminder")).body(body)
                 .sound(REMINDER_SOUND_NAME).show().map_err(|error| error.to_string())?;
 
             match clear_note_reminder(&db, &note.id) {
@@ -1051,7 +1092,8 @@ fn setup_quick_capture_close_to_hide(app: &tauri::App) {
 
             let hide_on_blur = app_handle
                 .try_state::<AppState>()
-                .map(|state| state.hide_quick_capture_on_blur.load(Ordering::SeqCst))
+                .map(|state| state.hide_quick_capture_on_blur.load(Ordering::SeqCst)
+                    && !state.image_picker_open.load(Ordering::SeqCst))
                 .unwrap_or(true);
 
             if hide_on_blur {
@@ -1272,7 +1314,7 @@ fn pick_import_path(path: Option<String>, language: &str) -> Option<PathBuf> {
         return Some(PathBuf::from(path));
     }
 
-    FileDialog::new().set_title(i18n::text(language, "Import Notes")).add_filter("JSON", &["json"]).pick_file()
+    FileDialog::new().set_title(i18n::text(language, "Import Notes")).add_filter("Flow Notes", &["json", "zip"]).pick_file()
 }
 
 fn parse_note_url(value: &str) -> Result<tauri::Url, String> {
@@ -1311,7 +1353,7 @@ fn get_notes(state: State<'_, AppState>) -> Result<Vec<Note>, String> {
     let mut statement = db
         .prepare(
             "
-            SELECT id, text, created_at, updated_at, favorite, remind_at
+            SELECT id, text, created_at, updated_at, favorite, remind_at, image
             FROM notes
             ORDER BY created_at ASC
             ",
@@ -1335,30 +1377,31 @@ fn create_note(
     favorite: Option<bool>,
     remind_at: Option<String>,
 ) -> Result<Note, String> {
-    let text = text.trim().to_string();
-
-    if text.is_empty() {
-        return Err("Text is required".to_string());
-    }
-
     let db = state.db.lock().map_err(|error| error.to_string())?;
-    let now = now_iso();
-    let id = Uuid::new_v4().to_string();
-    let favorite = favorite.unwrap_or(false);
-    let remind_at = normalize_remind_at(remind_at)?;
-
-    db.execute(
-        "
-        INSERT INTO notes (id, text, created_at, updated_at, favorite, remind_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-        ",
-        params![id, text, now, now, if favorite { 1 } else { 0 }, remind_at],
-    )
-    .map_err(|error| error.to_string())?;
-
-    let note = select_note(&db, &id)?.ok_or_else(|| "Note not found".to_string())?;
+    let note = insert_note(&db, &text, favorite.unwrap_or(false), normalize_remind_at(remind_at)?, None)?;
     let _ = app.emit(NOTES_CHANGED_EVENT, &note);
     Ok(note)
+}
+
+fn insert_note(
+    db: &Connection,
+    text: &str,
+    favorite: bool,
+    remind_at: Option<String>,
+    image: Option<String>,
+) -> Result<Note, String> {
+    let text = text.trim();
+    if text.is_empty() && image.is_none() {
+        return Err("Text is required".into());
+    }
+    let now = now_iso();
+    let id = Uuid::new_v4().to_string();
+    db.execute(
+        "INSERT INTO notes (id, text, created_at, updated_at, favorite, remind_at, image)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![id, text, now, now, favorite, remind_at, image],
+    ).map_err(|error| error.to_string())?;
+    select_note(db, &id)?.ok_or_else(|| "Note not found".into())
 }
 
 #[tauri::command]
@@ -1555,7 +1598,7 @@ fn update_note(
     let current = select_note(&db, &id)?.ok_or_else(|| "Note not found".to_string())?;
     let next_text = text.unwrap_or(current.text).trim().to_string();
 
-    if next_text.is_empty() {
+    if next_text.is_empty() && current.image.is_none() {
         return Err("Text is required".to_string());
     }
 
@@ -1620,9 +1663,9 @@ fn restore_notes_in_transaction(db: &mut Connection, notes: &[Note]) -> Result<(
     let tx = db.transaction().map_err(|error| error.to_string())?;
     for note in notes {
         tx.execute(
-            "INSERT OR IGNORE INTO notes (id, text, created_at, updated_at, favorite, remind_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![note.id, note.text, note.created_at, note.updated_at, note.favorite, note.remind_at],
+            "INSERT OR IGNORE INTO notes (id, text, created_at, updated_at, favorite, remind_at, image)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![note.id, note.text, note.created_at, note.updated_at, note.favorite, note.remind_at, note.image],
         ).map_err(|error| error.to_string())?;
     }
     tx.commit().map_err(|error| error.to_string())
@@ -1675,25 +1718,24 @@ fn export_notes(app: AppHandle, state: State<'_, AppState>, path: Option<String>
 }
 
 #[tauri::command]
-fn import_notes(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    path: Option<String>,
-) -> Result<ImportResult, String> {
-    let Some(path) = pick_import_path(path, current_language(&app)) else {
-        return Ok(ImportResult {
-            imported: false,
-            added: 0,
-            skipped: 0,
-        });
-    };
-
-    let result = {
-        let mut db = state.db.lock().map_err(|error| error.to_string())?;
-        import_notes_from_path(&mut db, &path)?
-    };
-    let _ = app.emit(NOTES_RELOADED_EVENT, ());
-    Ok(result)
+async fn import_notes(app: AppHandle, path: Option<String>) -> Result<ImportResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = pick_import_path(path, current_language(&app)) else {
+            return Ok(ImportResult { imported: false, added: 0, skipped: 0 });
+        };
+        let state = app.state::<AppState>();
+        let result = {
+            let mut db = state.db.lock().map_err(|error| error.to_string())?;
+            if image_backup::is_zip(&path)? {
+                let notes = image_backup::read(&path, &state.images)?;
+                import_backup_notes(&mut db, notes)?
+            } else {
+                import_notes_from_path(&mut db, &path)?
+            }
+        };
+        let _ = app.emit(NOTES_RELOADED_EVENT, ());
+        Ok(result)
+    }).await.map_err(|_| "Could not import notes")?
 }
 
 #[tauri::command]
@@ -1720,7 +1762,7 @@ fn show_reminder_notification(
 fn select_note(db: &Connection, id: &str) -> Result<Option<Note>, String> {
     db.query_row(
         "
-        SELECT id, text, created_at, updated_at, favorite, remind_at
+        SELECT id, text, created_at, updated_at, favorite, remind_at, image
         FROM notes
         WHERE id = ?1
         ",
@@ -1768,6 +1810,8 @@ fn main() {
 
             app.manage(AppState {
                 db: Mutex::new(db),
+                images: images::ImageStore::new(&app_data_dir).map_err(std::io::Error::other)?,
+                image_picker_open: AtomicBool::new(false),
                 is_quitting: AtomicBool::new(false),
                 quick_capture_shortcut: Mutex::new(shortcut),
                 hide_quick_capture_on_blur: AtomicBool::new(hide_on_blur),
@@ -1802,11 +1846,16 @@ fn main() {
             sync::sync_now,
             open_note_url,
             create_note,
+            images::create_image_note,
+            images::paste_image_note,
+            images::pick_image_note,
+            images::note_image,
             update_note,
             delete_note,
             delete_notes,
             undo_delete_notes,
             export_notes,
+            image_backup::export_image_backup,
             import_notes,
             is_launch_at_login_enabled,
             show_reminder_notification,

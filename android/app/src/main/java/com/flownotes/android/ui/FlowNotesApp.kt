@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -128,6 +129,9 @@ fun FlowNotesApp(
     onAskForNotifications: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onAllowExact: () -> Unit,
+    onCamera: () -> Unit = {},
+    onGallery: () -> Unit = {},
+    savingImage: Boolean = false,
 ) {
     val snackbar = remember { SnackbarHostState() }
     val holder = rememberSaveableStateHolder()
@@ -142,14 +146,18 @@ fun FlowNotesApp(
         scope.launch {
             val label = if (notes.size == 1) context.getString(R.string.note_deleted)
                 else context.getString(R.string.notes_deleted_count, notes.size)
-            val action = snackbar.showSnackbar(
-                label,
-                context.getString(R.string.undo),
-                withDismissAction = true,
-                duration = SnackbarDuration.Long,
-            )
-            if (action == SnackbarResult.ActionPerformed) {
-                perform(context, showMessage) { model.restoreAll(notes) }
+            try {
+                val action = snackbar.showSnackbar(
+                    label,
+                    context.getString(R.string.undo),
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Long,
+                )
+                if (action == SnackbarResult.ActionPerformed) {
+                    perform(context, showMessage) { model.restoreAll(notes) }
+                }
+            } finally {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { model.finishUndo(notes) }
             }
         }
     }
@@ -165,8 +173,9 @@ fun FlowNotesApp(
                     when (page) {
                         Page.TIMELINE -> Timeline(
                             model, focusNote, onFocusConsumed, onSettings, onAskForNotifications, showMessage, undoDelete,
+                            onCamera, onGallery, savingImage,
                         )
-                        Page.CAPTURE -> DraftCapture(model, onBack, showMessage)
+                        Page.CAPTURE -> DraftCapture(model, onBack, showMessage, onCamera, onGallery, savingImage)
                         Page.SETTINGS -> SettingsScreen(
                             model, language, onLanguage, onBack, onAskForNotifications,
                             onOpenNotificationSettings, onAllowExact, showMessage,
@@ -200,6 +209,9 @@ private fun Timeline(
     onAskForNotifications: () -> Unit,
     message: (String) -> Unit,
     undoDelete: (List<Note>) -> Unit,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    savingImage: Boolean,
 ) {
     val feed by model.feed.collectAsStateWithLifecycle()
     val draft by model.draft(DraftSlot.TIMELINE).collectAsStateWithLifecycle()
@@ -220,6 +232,7 @@ private fun Timeline(
     var selection by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var viewingImage by rememberSaveable { mutableStateOf<String?>(null) }
     val selecting = selection != null
     val selectedIds = remember(selection) { selection.orEmpty().toSet() }
     val focusManager = LocalFocusManager.current
@@ -382,6 +395,8 @@ private fun Timeline(
                                 onFavorite = {
                                     scope.launch { perform(context, message) { model.favorite(row.value) } }
                                 },
+                                model = model,
+                                onViewImage = { viewingImage = row.value.image },
                                 onEdit = { editing = row.value.id },
                                 onRemind = { reminding = row.value.id },
                                 onDelete = {
@@ -403,7 +418,9 @@ private fun Timeline(
             Composer(
                 text = draft.text,
                 onText = { model.setDraft(DraftSlot.TIMELINE, it) },
-                saving = saving,
+                saving = saving || savingImage,
+                onCamera = onCamera,
+                onGallery = onGallery,
                 onSubmit = {
                     if (!saving) {
                         saving = true
@@ -426,6 +443,10 @@ private fun Timeline(
                 },
             )
         }
+    }
+
+    viewingImage?.let { image ->
+        ImageViewer(model, image) { viewingImage = null }
     }
 
     if (confirmDelete && selecting) {
@@ -572,6 +593,8 @@ private fun DateMarker(date: LocalDate) {
 @Composable
 private fun MessageBubble(
     note: Note,
+    model: NotesViewModel,
+    onViewImage: () -> Unit,
     highlighted: Boolean,
     selecting: Boolean,
     isSelected: Boolean,
@@ -624,7 +647,10 @@ private fun MessageBubble(
                 Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                NoteText(
+                note.image?.let { image ->
+                    NoteThumbnail(model, image, if (selecting) onToggleSelection else onViewImage, openMenu)
+                }
+                if (note.text.isNotBlank()) NoteText(
                     text = note.text,
                     linksEnabled = !selecting,
                     onOpenLink = { uri -> launchNoteIntent(context, browserIntent(uri), onIntentError) },
@@ -665,7 +691,7 @@ private fun MessageBubble(
                 text = { Text(stringResource(R.string.select_note)) },
                 onClick = { menu = false; onStartSelection() },
             )
-            DropdownMenuItem(
+            if (note.text.isNotBlank()) DropdownMenuItem(
                 text = { Text(stringResource(R.string.share_note)) },
                 onClick = {
                     menu = false
@@ -703,7 +729,10 @@ private fun launchNoteIntent(context: Context, intent: android.content.Intent, o
 }
 
 @Composable
-private fun Composer(text: String, onText: (String) -> Unit, saving: Boolean, onSubmit: () -> Unit) {
+private fun Composer(
+    text: String, onText: (String) -> Unit, saving: Boolean,
+    onCamera: () -> Unit, onGallery: () -> Unit, onSubmit: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(23.dp)
     HorizontalDivider(color = colors.outlineVariant)
@@ -729,6 +758,7 @@ private fun Composer(text: String, onText: (String) -> Unit, saving: Boolean, on
             ),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
+        PhotoActions(onCamera, onGallery, enabled = !saving)
         FilledIconButton(
             onClick = onSubmit,
             enabled = text.isNotBlank() && !saving,
@@ -755,7 +785,10 @@ internal fun PageHeader(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun DraftCapture(model: NotesViewModel, onClose: () -> Unit, message: (String) -> Unit) {
+private fun DraftCapture(
+    model: NotesViewModel, onClose: () -> Unit, message: (String) -> Unit,
+    onCamera: () -> Unit, onGallery: () -> Unit, savingImage: Boolean,
+) {
     val draft by model.draft(DraftSlot.CAPTURE).collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -771,7 +804,7 @@ private fun DraftCapture(model: NotesViewModel, onClose: () -> Unit, message: (S
             OutlinedTextField(
                 value = draft.text,
                 onValueChange = { model.setDraft(DraftSlot.CAPTURE, it) },
-                enabled = !saving,
+                enabled = !saving && !savingImage,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 placeholder = { Text(stringResource(R.string.write_note)) },
                 minLines = 4,
@@ -779,25 +812,28 @@ private fun DraftCapture(model: NotesViewModel, onClose: () -> Unit, message: (S
                 shape = RoundedCornerShape(15.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
-            Button(
-                onClick = {
-                    saving = true
-                    scope.launch {
-                        try {
-                            perform(context, message) {
-                                if (model.submit(DraftSlot.CAPTURE)) {
-                                    keyboard?.hide()
-                                    onClose()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PhotoActions(onCamera, onGallery, enabled = !saving && !savingImage)
+                Spacer(Modifier.weight(1f))
+                Button(
+                    onClick = {
+                        saving = true
+                        scope.launch {
+                            try {
+                                perform(context, message) {
+                                    if (model.submit(DraftSlot.CAPTURE)) {
+                                        keyboard?.hide()
+                                        onClose()
+                                    }
                                 }
+                            } finally {
+                                saving = false
                             }
-                        } finally {
-                            saving = false
                         }
-                    }
-                },
-                modifier = Modifier.align(Alignment.End),
-                enabled = draft.text.isNotBlank() && !saving,
-            ) { Text(stringResource(R.string.save)) }
+                    },
+                    enabled = draft.text.isNotBlank() && !saving && !savingImage,
+                ) { Text(stringResource(R.string.save)) }
+            }
         }
     }
     LaunchedEffect(Unit) {
@@ -822,7 +858,7 @@ private fun EditDialog(note: Note, onClose: () -> Unit, onSave: (String) -> Unit
             )
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank() && text.trim() != note.text) {
+            TextButton(onClick = { onSave(text) }, enabled = (text.isNotBlank() || note.image != null) && text.trim() != note.text) {
                 Text(stringResource(R.string.save))
             }
         },

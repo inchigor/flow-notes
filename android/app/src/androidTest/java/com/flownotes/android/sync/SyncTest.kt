@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.flownotes.android.data.NoteImages
 import com.flownotes.android.data.NoteStore
 import com.flownotes.android.data.NotesDatabase
 import kotlinx.coroutines.runBlocking
@@ -17,6 +18,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Base64
+import java.io.File
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class SyncTest {
@@ -141,6 +144,74 @@ class SyncTest {
         }
     }
 
+    @Test
+    fun sharedImageWireAndInterruptedTransferPreserveTheOriginal() = runBlocking {
+        val fixture = fixture("sync-image-v2.json")
+        val photo = instrumentation.context.assets.open("photo.png").use { it.readBytes() }
+        val vault = SyncVault.parse(fixture.getString("recoveryKey"))
+        val operation = SyncOperation.decode(fixture.getJSONObject("operation"))
+        val operationName = fixture.getString("operationName")
+        val revision = Base64.getUrlDecoder().decode(fixture.getString("operationEnvelope"))
+        val blob = Base64.getUrlDecoder().decode(fixture.getString("blobEnvelope"))
+        val image = checkNotNull(operation.note?.image)
+        val blobName = fixture.getString("blobName")
+        assertEquals(operationName, vault.operationName(operation))
+        assertEquals(blobName, vault.blobName(image))
+        assertEquals(operation, vault.decrypt(operationName, revision))
+        assertArrayEquals(revision, vault.encrypt(operation, revision.copyOfRange(1, 13)))
+        assertArrayEquals(photo, vault.decryptImage(image, blobName, blob))
+        blob[30] = (blob[30].toInt() xor 1).toByte()
+        assertTrue(runCatching { vault.decryptImage(image, blobName, blob) }.isFailure)
+
+        val root = File(instrumentation.targetContext.cacheDir, "photo-sync-${UUID.randomUUID()}")
+        val source = NoteImages(File(root, "source"))
+        val target = NoteImages(File(root, "target"))
+        val storage = MemoryDrive()
+        try {
+            val marker = vault.marker()
+            storage.upload(vault.operationName(marker), vault.encrypt(marker))
+            source.install(photo.inputStream(), image)
+            database().useDatabase { first ->
+                database().useDatabase { second ->
+                    val firstNotes = NoteStore(first)
+                    val nextNotes = NoteStore(second)
+                    val firstJournal = SyncJournal(first)
+                    val nextJournal = SyncJournal(second)
+                    firstJournal.enable(vault.id)
+                    nextJournal.enable(vault.id)
+                    firstNotes.create("legacy-text", "Ordinary note")
+                    firstNotes.create("photo", "", image = image)
+                    firstNotes.favorite("photo", true)
+
+                    storage.loseBlobResponse = true
+                    assertTrue(runCatching { transfer(firstJournal, storage, vault, source) }.isFailure)
+                    assertTrue(storage.list(vault.imagePrefix).isEmpty())
+                    transfer(firstJournal, storage, vault, source)
+                    assertEquals(1, storage.list(vault.blobPrefix).size)
+
+                    storage.hideBlobs = true
+                    assertTrue(runCatching { transfer(nextJournal, storage, vault, target) }.isFailure)
+                    assertEquals("legacy-text", nextNotes.snapshot().single().id)
+                    storage.hideBlobs = false
+                    transfer(nextJournal, storage, vault, target)
+                    assertEquals(image, nextNotes.snapshot().single { it.id == "photo" }.image)
+                    assertArrayEquals(photo, target.bytes(image))
+
+                    val deleted = requireNotNull(firstNotes.delete("photo"))
+                    transfer(firstJournal, storage, vault, source)
+                    transfer(nextJournal, storage, vault, target)
+                    assertFalse(nextNotes.snapshot().any { it.id == "photo" })
+                    firstNotes.restore(deleted)
+                    transfer(firstJournal, storage, vault, source)
+                    transfer(nextJournal, storage, vault, target)
+                    assertTrue(nextNotes.snapshot().single { it.id == "photo" }.favorite)
+                }
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     private fun fixture(name: String) = JSONObject(
         instrumentation.context.assets.open(name).bufferedReader().use { it.readText() },
     )
@@ -155,13 +226,23 @@ class SyncTest {
 private class MemoryDrive : SyncStorage {
     val files = mutableMapOf<String, Pair<String, ByteArray>>()
 
-    override fun list(prefix: String) = files.entries.asSequence().filter { it.value.first.startsWith(prefix) }
-        .map { RemoteFile(it.key, it.value.first) }.toList().asReversed()
+    var loseBlobResponse = false
+    var hideBlobs = false
+
+    override fun list(prefix: String): List<RemoteFile> {
+        if (hideBlobs && prefix.startsWith("fnb1-")) return emptyList()
+        return files.entries.asSequence().filter { it.value.first.startsWith(prefix) }
+            .map { RemoteFile(it.key, it.value.first) }.toList().asReversed()
+    }
 
     override fun download(file: RemoteFile) = files.getValue(file.id).second.clone()
 
     override fun upload(name: String, data: ByteArray): String = files.size.toString().also {
         files[it] = name to data.clone()
+        if (loseBlobResponse && name.startsWith("fnb1-")) {
+            loseBlobResponse = false
+            throw java.io.IOException("Synthetic loss after storing the original")
+        }
     }
 }
 

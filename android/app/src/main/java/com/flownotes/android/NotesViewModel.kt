@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.flownotes.android.data.DraftSlot
+import com.flownotes.android.data.ImageBackup
 import com.flownotes.android.data.Note
 import com.flownotes.android.data.NoteJson
 import com.flownotes.android.data.ThemeMode
@@ -60,15 +61,38 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         val draft = state.value
         if (draft.text.isBlank()) return@withLock false
         store.create(draft.id, draft.text)
-        if (state.value == draft) {
-            prefs.clearDraft(slot, draft.id)
+        updateAfterSave(slot, draft.id, draft.text)
+        true
+    }
+
+    suspend fun saveImage(slot: DraftSlot?, uri: Uri, caption: String? = null): String = saveMutex.withLock {
+        require(uri.scheme == "content")
+        val draft = slot?.let { drafts.getValue(it).value }
+        val id = draft?.id ?: UUID.randomUUID().toString()
+        withContext(Dispatchers.IO) {
+            app.images.gate.withLock {
+                val image = requireNotNull(app.contentResolver.openInputStream(uri)).use { app.images.install(it) }
+                store.create(id, draft?.text ?: caption.orEmpty(), image = image)
+            }
+        }
+        if (slot != null && draft != null) updateAfterSave(slot, draft.id, draft.text)
+        id
+    }
+
+    private fun updateAfterSave(slot: DraftSlot, id: String, text: String) {
+        val state = drafts.getValue(slot)
+        if (state.value.id == id && state.value.text == text) {
+            prefs.clearDraft(slot, id)
             state.value = prefs.draft(slot)
-        } else {
+        } else if (state.value.id == id) {
             val next = state.value.copy(id = UUID.randomUUID().toString())
             prefs.saveDraft(slot, next)
             state.value = next
         }
-        true
+    }
+
+    internal suspend fun image(id: String, full: Boolean, limit: Int = 2560) = withContext(Dispatchers.IO) {
+        app.images.load(id, full, limit)
     }
 
     fun setTheme(value: ThemeMode) {
@@ -89,21 +113,49 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun edit(note: Note, text: String) = store.edit(note.id, text)
     suspend fun favorite(note: Note) = store.favorite(note.id, !note.favorite)
-    suspend fun deleteAll(ids: Collection<String>) = app.reminders.mutate(ids) { store.deleteAll(ids) }
-    suspend fun restoreAll(notes: List<Note>) = app.reminders.mutate { store.restoreAll(notes) }
+    suspend fun deleteAll(ids: Collection<String>) = app.images.gate.withLock {
+        app.reminders.mutate(ids) { store.deleteAll(ids) }.also { removed ->
+            for (note in removed) note.image?.let { app.images.undo[note.id] = it }
+        }
+    }
+    suspend fun restoreAll(notes: List<Note>) = app.images.gate.withLock {
+        require(notes.mapNotNull { it.image }.all(app.images::contains))
+        app.reminders.mutate { store.restoreAll(notes) }
+    }
+    suspend fun finishUndo(notes: List<Note>) = app.images.gate.withLock {
+        for (note in notes) app.images.undo.remove(note.id)
+    }
     suspend fun remind(note: Note, at: Long?) = app.reminders.mutate(note.id) { store.setReminder(note.id, at) }
 
     suspend fun import(uri: Uri) = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        val notes = requireNotNull(app.contentResolver.openInputStream(uri)).use { NoteJson.read(it, now) }
-        app.reminders.mutate { store.import(notes) }
+        app.images.gate.withLock {
+            val now = System.currentTimeMillis()
+            val notes = requireNotNull(app.contentResolver.openInputStream(uri)).use {
+                ImageBackup.read(it, now, app.images, app.cacheDir)
+            }
+            app.reminders.mutate { store.import(notes) }
+        }
     }
 
-    suspend fun export(uri: Uri) = withContext(Dispatchers.IO) {
-        val snapshot = store.snapshot()
-        requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).use {
-            NoteJson.write(it, snapshot, System.currentTimeMillis())
+    suspend fun export(uri: Uri, includeImages: Boolean = false) = withContext(Dispatchers.IO) {
+        app.images.gate.withLock {
+            val snapshot = store.snapshot()
+            val notes = if (includeImages) snapshot else snapshot.filter { it.image == null }
+            val now = System.currentTimeMillis()
+            if (includeImages) {
+                val temp = java.io.File.createTempFile("flow-notes-", ".part", app.cacheDir)
+                try {
+                    temp.outputStream().use { ImageBackup.write(it, notes, now, app.images) }
+                    requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { output ->
+                        temp.inputStream().use { it.copyTo(output) }
+                    }
+                } finally {
+                    temp.delete()
+                }
+            } else {
+                requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { NoteJson.write(it, notes, now) }
+            }
+            notes.size
         }
-        snapshot.size
     }
 }

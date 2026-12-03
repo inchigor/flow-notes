@@ -24,6 +24,11 @@ const selectNote = document.querySelector("#selectNote");
 const deleteNotesDialog = document.querySelector("#deleteNotesDialog");
 const deleteNotesPrompt = document.querySelector("#deleteNotesPrompt");
 
+const imageViewer = document.querySelector("#imageViewer");
+const feedImages = globalThis.flowImages?.timelineImages(timeline);
+const viewImage = globalThis.flowImages?.viewer(imageViewer);
+let savingImage = false;
+
 let selectedIds = null;
 let selectionAnchor = null;
 let menuNoteId = null;
@@ -112,7 +117,7 @@ function autoGrowTextarea(textarea, maxHeight = 180) {
 
 function autoGrowInput() {
   autoGrowTextarea(noteInput, 180);
-  saveNoteButton.disabled = !noteInput.value.trim();
+  saveNoteButton.disabled = savingImage || !noteInput.value.trim();
   const text = noteInput.value.trim();
   const count = text ? text.split(/\s+/u).length : 0;
   composerWordCount.textContent = flowLocale.count(count, "word");
@@ -316,6 +321,7 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
     selectedIds = new Set([...selectedIds].filter((id) => visibleIds.has(id)));
   }
   closeNoteMenu();
+  feedImages?.reset();
   timeline.replaceChildren();
   timeline.classList.toggle("selecting", selectedIds !== null);
   selectionActions.hidden = selectedIds === null;
@@ -465,7 +471,22 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
 function createNoteBody(note) {
   const body = document.createElement("div");
   body.className = "note-body";
-  body.append(createNoteText(note));
+  if (note.image && feedImages) {
+    const thumbnail = createButton("", "image-thumbnail", t("Open image"));
+    thumbnail.setAttribute("aria-label", t("Open image"));
+    thumbnail.append(createIcon("photo"));
+    const image = document.createElement("img");
+    image.alt = "";
+    image.hidden = true;
+    thumbnail.append(image);
+    thumbnail.addEventListener("click", () => {
+      if (selectedIds) selectTimelineNote(note.id, { toggle: true });
+      else viewImage(note.image);
+    });
+    feedImages.add(note.image, thumbnail, image);
+    body.append(thumbnail);
+  }
+  if (note.text || inlineEditingId === note.id) body.append(createNoteText(note));
 
   if (note.remind_at) {
     const reminder = document.createElement("p");
@@ -732,10 +753,6 @@ async function updateNote(id, patch) {
   }));
 }
 
-async function deleteNote(id) {
-  await invokeTauri("delete_note", { id });
-}
-
 async function loadNotes() {
   notes = await getNotes();
   delete timeline.dataset.loadError;
@@ -747,7 +764,7 @@ async function saveNote(event) {
   event.preventDefault();
 
   const text = noteInput.value.trim();
-  if (!text) {
+  if (savingImage || !text) {
     return;
   }
 
@@ -782,7 +799,7 @@ function cancelInlineEdit() {
 async function saveInlineEdit(note, textarea) {
   const text = textarea.value.trim();
 
-  if (!text) {
+  if (!text && !note.image) {
     return;
   }
 
@@ -834,7 +851,10 @@ function handleInlineEditKeydown(event, note, textarea) {
 
 async function removeNote(note) {
   try {
-    await deleteNote(note.id);
+    const removed = await invokeTauri("delete_notes", { ids: [note.id] });
+    if (!removed.includes(note.id)) return;
+    undoAvailable = true;
+    showSelectionNotice(() => t("Note deleted."));
     notes = notes.filter((item) => item.id !== note.id);
 
     if (inlineEditingId === note.id) {
@@ -853,6 +873,27 @@ async function removeNote(note) {
 }
 
 noteForm.addEventListener("submit", saveNote);
+globalThis.flowImages?.composer({
+  area: noteForm,
+  input: noteInput,
+  button: document.querySelector("#chooseImage"),
+  enabled: () => !imageViewer.open && !deleteNotesDialog.open && !selectedIds,
+  onBusy: (busy) => { savingImage = busy; autoGrowInput(); },
+  onSaved: (note, draft) => {
+    upsertNote(normalizeNote(note));
+    if (noteInput.value === draft) {
+      clearDraft();
+      setComposerDraft({ restoreDraft: false });
+    }
+    if (currentView === "favorites" || searchInput.value) {
+      searchInput.value = "";
+      document.querySelector('[data-view="all"]')?.click();
+    }
+    renderNotes({ scrollMode: "always", smooth: true });
+    focusComposer();
+  },
+  onError: () => showSelectionNotice(() => t("Could not save this image")),
+});
 searchInput.addEventListener("input", () => {
   clearSelection();
   renderNotes({ scrollMode: "if-bottom" });
@@ -929,6 +970,7 @@ noteInput.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (imageViewer.open) return;
   const key = event.key.toLowerCase();
 
   if ((event.metaKey || event.ctrlKey) && key === "n") {

@@ -112,6 +112,22 @@ async function saveCapture(event) {
 }
 
 captureForm.addEventListener("submit", saveCapture);
+globalThis.flowImages?.composer({
+  area: captureForm,
+  input: captureInput,
+  button: document.querySelector("#chooseImage"),
+  enabled: () => !isSaving,
+  onBusy: (busy) => {
+    isSaving = busy;
+    if (busy) document.querySelector("#captureImageStatus").textContent = "";
+    updateCaptureControls();
+  },
+  onSaved: (_note, draft) => hideCaptureWindow({ clearDraft: captureInput.value === draft }),
+  onError: () => {
+    const status = document.querySelector("#captureImageStatus");
+    status.textContent = t("Could not save this image");
+  },
+});
 captureInput.addEventListener("input", updateCaptureControls);
 
 captureHeader.addEventListener("mousedown", (event) => {

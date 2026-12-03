@@ -6,6 +6,8 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::images::{self, MAX_IMAGE};
+
 pub const MAX_DOCUMENT: usize = 8 * 1024 * 1024;
 const VAULT_DOMAIN: &[u8] = b"Flow Notes sync vault v1:";
 const KEY_DOMAIN: &[u8] = b"Flow Notes sync encryption v1:";
@@ -21,6 +23,8 @@ pub struct NoteData {
     pub updated_ms: i64,
     pub favorite: bool,
     pub remind_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -70,6 +74,43 @@ impl Vault {
         format!("fn1-{}-", self.id)
     }
 
+    pub fn image_prefix(&self) -> String {
+        format!("fni1-{}-", self.id)
+    }
+
+    pub fn blob_prefix(&self) -> String {
+        format!("fnb1-{}-", self.id)
+    }
+
+    pub fn operation_name(&self, op: &Operation) -> String {
+        let prefix = if op.version == 2 { self.image_prefix() } else { self.prefix() };
+        format!("{prefix}{}", op.id)
+    }
+
+    pub fn blob_name(&self, image: &str) -> String {
+        let mut data = self.seed.to_vec();
+        data.extend_from_slice(image.as_bytes());
+        format!("{}{}", self.blob_prefix(), hex(&hash(b"Flow Notes sync image name v1:", &data)[..16]))
+    }
+
+    pub fn encrypt_image(&self, image: &str, data: &[u8]) -> Result<Vec<u8>> {
+        if data.is_empty() || data.len() > MAX_IMAGE || images::digest(data) != image {
+            return Err("Invalid image data".into());
+        }
+        self.seal(&self.blob_name(image), data, random_bytes()?)
+    }
+
+    pub fn decrypt_image(&self, image: &str, name: &str, document: &[u8]) -> Result<Vec<u8>> {
+        if !images::valid_id(image) || name != self.blob_name(image) {
+            return Err("Invalid encrypted image filename".into());
+        }
+        let bytes = self.open(name, document, MAX_IMAGE)?;
+        if bytes.is_empty() || images::digest(&bytes) != image {
+            return Err("Invalid image data".into());
+        }
+        Ok(bytes)
+    }
+
     pub fn marker(&self) -> Operation {
         Operation {
             version: 1,
@@ -90,13 +131,16 @@ impl Vault {
         if plaintext.len() > MAX_DOCUMENT {
             return Err("A note is too large to synchronize".into());
         }
-        let name = format!("{}{}", self.prefix(), op.id);
+        self.seal(&self.operation_name(op), &plaintext, nonce)
+    }
+
+    fn seal(&self, name: &str, plaintext: &[u8], nonce: [u8; 12]) -> Result<Vec<u8>> {
         let encryption = Aes256Gcm::new((&hash(KEY_DOMAIN, &self.seed)).into());
         let ciphertext = encryption
             .encrypt(
                 Nonce::from_slice(&nonce),
                 Payload {
-                    msg: &plaintext,
+                    msg: plaintext,
                     aad: name.as_bytes(),
                 },
             )
@@ -108,16 +152,21 @@ impl Vault {
     }
 
     pub fn decrypt(&self, name: &str, document: &[u8]) -> Result<Operation> {
-        let prefix = self.prefix();
-        let id = name
-            .strip_prefix(&prefix)
-            .filter(|id| valid_id(id))
-            .ok_or("Invalid encrypted operation filename")?;
-        if !(29..=MAX_DOCUMENT + 29).contains(&document.len()) || document[0] != 1 {
+        let plaintext = self.open(name, document, MAX_DOCUMENT)?;
+        let op: Operation = serde_json::from_slice(&plaintext).map_err(|_| "Invalid sync JSON")?;
+        op.validate()?;
+        if self.operation_name(&op) != name {
+            return Err("Sync operation ID or version differs from the filename".into());
+        }
+        Ok(op)
+    }
+
+    fn open(&self, name: &str, document: &[u8], limit: usize) -> Result<Vec<u8>> {
+        if !(29..=limit + 29).contains(&document.len()) || document[0] != 1 {
             return Err("Unsupported encrypted sync document".into());
         }
         let encryption = Aes256Gcm::new((&hash(KEY_DOMAIN, &self.seed)).into());
-        let plaintext = encryption
+        encryption
             .decrypt(
                 Nonce::from_slice(&document[1..13]),
                 Payload {
@@ -125,19 +174,13 @@ impl Vault {
                     aad: name.as_bytes(),
                 },
             )
-            .map_err(|_| "Unable to authenticate a sync document")?;
-        let op: Operation = serde_json::from_slice(&plaintext).map_err(|_| "Invalid sync JSON")?;
-        op.validate()?;
-        if op.id != id {
-            return Err("Sync operation ID differs from the filename".into());
-        }
-        Ok(op)
+            .map_err(|_| "Unable to authenticate a sync document".into())
     }
 }
 
 impl Operation {
     pub fn validate(&self) -> Result<()> {
-        if self.version != 1
+        if !matches!(self.version, 1 | 2)
             || !valid_id(&self.id)
             || self.note_id.is_empty()
             || self.note_id.len() > 1024
@@ -148,8 +191,11 @@ impl Operation {
                 .any(|id| !valid_id(id) || id == &self.id)
             || self.parents.windows(2).any(|pair| pair[0] >= pair[1])
             || self.note.as_ref().is_some_and(|note| {
-                note.text.trim().is_empty()
-                    || !valid_time(note.created_ms)
+                (match (&note.image, self.version) {
+                    (None, 1) => note.text.trim().is_empty(),
+                    (Some(image), 2) => !images::valid_id(image),
+                    _ => true,
+                }) || !valid_time(note.created_ms)
                     || !valid_time(note.updated_ms)
                     || note.remind_ms.is_some_and(|at| !valid_time(at))
             })
@@ -161,7 +207,7 @@ impl Operation {
 
     pub fn conflict_copy(&self) -> Self {
         Self {
-            version: 1,
+            version: self.version,
             id: hex(&hash(CONFLICT_DOMAIN, self.id.as_bytes())[..16]),
             note_id: format!("sync-conflict-{}", self.id),
             parents: Vec::new(),
@@ -171,7 +217,7 @@ impl Operation {
 }
 
 pub fn same_content(left: &NoteData, right: &NoteData) -> bool {
-    left.text == right.text && left.favorite == right.favorite && left.remind_ms == right.remind_ms
+    left.image == right.image && left.text == right.text && left.favorite == right.favorite && left.remind_ms == right.remind_ms
 }
 
 pub fn valid_id(value: &str) -> bool {

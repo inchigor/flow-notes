@@ -276,3 +276,46 @@ test("selects a range, toggles individual notes, confirms one batch, and undoes 
   assert.equal(elements.get("#notesCount").textContent, "4 notes");
   assert.equal(elements.get("#undoDeleteNotes").hidden, true);
 });
+
+test("Photo capture sends a binary packet with a UTF-8 comment and accepts an empty draft", async () => {
+  const events = {};
+  const button = new Element();
+  const input = new Element();
+  const area = new Element();
+  const calls = [];
+  const saved = [];
+  const context = vm.createContext({
+    TextEncoder, Uint8Array, DataView,
+    document: { addEventListener(name, callback) { events[name] = callback; } },
+    window: { __TAURI__: { core: { invoke: async (name, args) => {
+      calls.push({ name, args });
+      return { id: "synthetic-photo", text: "" };
+    } } } },
+  });
+  const script = path.join(__dirname, "..", "public", "images.js");
+  vm.runInContext(fs.readFileSync(script, "utf8"), context, { filename: script });
+  context.flowImages.composer({
+    area, input, button, onBusy() {},
+    onSaved: (note) => saved.push(note),
+    onError: () => assert.fail("Image save failed"),
+    enabled: () => true,
+  });
+  const bytes = Uint8Array.of(137, 80, 78, 71);
+  const photo = { type: "image/png", size: bytes.length, arrayBuffer: async () => bytes.buffer };
+  events.paste({ clipboardData: { files: [photo] }, preventDefault() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls[0].name, "create_image_note");
+  assert.deepEqual([...calls[0].args], [0, 0, 0, 0, ...bytes]);
+  assert.equal(saved[0].id, "synthetic-photo");
+
+  input.value = " Фото ";
+  events.drop({ dataTransfer: { files: [photo] }, preventDefault() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  const packet = Buffer.from(calls[1].args);
+  const captionLength = packet.readUInt32BE();
+  assert.equal(packet.subarray(4, 4 + captionLength).toString("utf8"), "Фото");
+  assert.deepEqual([...packet.subarray(4 + captionLength)], [...bytes]);
+
+  await button.listeners.click();
+  assert.equal(calls[2].name, "pick_image_note");
+});

@@ -3,6 +3,8 @@ package com.flownotes.android
 import android.app.Application
 import androidx.room.Room
 import com.flownotes.android.data.LocalPreferences
+import com.flownotes.android.data.NoteImages
+import com.flownotes.android.data.imagesMigration
 import com.flownotes.android.data.NoteStore
 import com.flownotes.android.data.NotesDatabase
 import com.flownotes.android.reminder.ReminderCoordinator
@@ -12,13 +14,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 class FlowNotesApplication : Application() {
     private val database by lazy {
         Room.databaseBuilder(this, NotesDatabase::class.java, "flow-notes.db")
-            .addCallback(SyncJournal.callback(this)).build()
+            .addMigrations(imagesMigration).addCallback(SyncJournal.callback(this)).build()
     }
     internal val sync by lazy { SyncManager(this, SyncJournal(database)) }
+    internal val images by lazy { NoteImages(filesDir.resolve("images")) }
 
     override fun onCreate() {
         super.onCreate()
@@ -29,6 +33,18 @@ class FlowNotesApplication : Application() {
                 throw error
             } catch (_: Exception) {
                 // Initialization must not block existing notes and reminders.
+            }
+        }
+        background.launch {
+            while (true) {
+                try {
+                    sync.collectImages()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // A cleanup error must not block opening the app.
+                }
+                delay(24 * 60 * 60 * 1000L)
             }
         }
     }

@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use super::protocol::{same_content, NoteData, Operation, Result};
 
 const SCHEMA: &str = include_str!("../../../../shared/sync/schema/journal.sql");
-const OP_COLUMNS: &str = "id,note_id,parents,body,created_ms,updated_ms,favorite,remind_ms";
+const OP_COLUMNS: &str = "id,note_id,parents,body,created_ms,updated_ms,favorite,remind_ms,image,version";
 
 #[derive(Default)]
 pub struct JournalState {
@@ -18,6 +18,14 @@ pub struct JournalState {
 pub fn install(db: &mut Connection) -> Result<()> {
     let tx = db.transaction().map_err(database_error)?;
     tx.execute_batch(SCHEMA).map_err(database_error)?;
+    let mut statement = tx.prepare("PRAGMA table_info(fn_sync_ops)").map_err(database_error)?;
+    let columns = statement.query_map([], |row| row.get::<_, String>(1)).map_err(database_error)?
+        .collect::<rusqlite::Result<Vec<_>>>().map_err(database_error)?;
+    drop(statement);
+    if !columns.iter().any(|column| column == "image") {
+        tx.execute_batch("ALTER TABLE fn_sync_ops ADD COLUMN image TEXT;
+            ALTER TABLE fn_sync_ops ADD COLUMN version INTEGER NOT NULL DEFAULT 1;").map_err(database_error)?;
+    }
     for (name, action, change) in [
         ("insert", "INSERT", "NEW"),
         ("update", "UPDATE", "NEW"),
@@ -25,12 +33,13 @@ pub fn install(db: &mut Connection) -> Result<()> {
     ] {
         let id = format!("{change}.id");
         let body = if action == "DELETE" {
-            "NULL,NULL,NULL,NULL,NULL".into()
+            format!("NULL,NULL,NULL,NULL,NULL,NULL,CASE WHEN {change}.image IS NULL THEN 1 ELSE 2 END")
         } else {
             snapshot(change)
         };
         let trigger = format!(
-            "CREATE TRIGGER IF NOT EXISTS fn_sync_capture_{name} AFTER {action} ON notes
+            "DROP TRIGGER IF EXISTS fn_sync_capture_{name};
+             CREATE TRIGGER fn_sync_capture_{name} AFTER {action} ON notes
              WHEN (SELECT vault IS NOT NULL AND applying=0 FROM fn_sync_state WHERE singleton=1)
              BEGIN
                INSERT INTO fn_sync_ops({OP_COLUMNS}) VALUES(lower(hex(randomblob(16))),{id},
@@ -55,7 +64,7 @@ fn snapshot(row: &str) -> String {
     let created = millis(&format!("{row}.created_at"));
     let updated = millis(&format!("{row}.updated_at"));
     let reminder = millis(&format!("{row}.remind_at"));
-    format!("{row}.text,COALESCE({created},{now}),COALESCE({updated},{created},{now}),COALESCE({row}.favorite,0)<>0,{reminder}")
+    format!("{row}.text,COALESCE({created},{now}),COALESCE({updated},{created},{now}),COALESCE({row}.favorite,0)<>0,{reminder},{row}.image,CASE WHEN {row}.image IS NULL THEN 1 ELSE 2 END")
 }
 
 pub fn state(db: &Connection) -> Result<JournalState> {
@@ -129,12 +138,13 @@ fn read_op(row: &Row<'_>) -> rusqlite::Result<Operation> {
             updated_ms: row.get(5)?,
             favorite: row.get(6)?,
             remind_ms: row.get(7)?,
+            image: row.get(8)?,
         })
     } else {
         None
     };
     Ok(Operation {
-        version: 1,
+        version: row.get(9)?,
         id: row.get(0)?,
         note_id: row.get(1)?,
         parents: if parents.is_empty() {
@@ -146,16 +156,28 @@ fn read_op(row: &Row<'_>) -> rusqlite::Result<Operation> {
     })
 }
 
-pub fn pending(db: &Connection) -> Result<Vec<Operation>> {
+pub fn pending(db: &Connection, version: u8) -> Result<Vec<Operation>> {
     let mut statement = db
         .prepare(&format!(
-            "SELECT {OP_COLUMNS} FROM fn_sync_ops WHERE pushed=0 ORDER BY seq LIMIT 100"
+            "SELECT {OP_COLUMNS} FROM fn_sync_ops WHERE pushed=0 AND version=?1 ORDER BY seq LIMIT 100"
         ))
         .map_err(database_error)?;
-    let results = statement.query_map([], read_op).map_err(database_error)?;
+    let results = statement.query_map([version], read_op).map_err(database_error)?;
     results
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(database_error)
+}
+
+pub fn image_ids(db: &Connection, include_pending: bool) -> Result<BTreeSet<String>> {
+    let sql = if include_pending {
+        "SELECT image FROM notes WHERE image IS NOT NULL
+         UNION SELECT image FROM fn_sync_ops WHERE image IS NOT NULL AND pushed=0"
+    } else {
+        "SELECT DISTINCT image FROM notes WHERE image IS NOT NULL"
+    };
+    let mut statement = db.prepare(sql).map_err(database_error)?;
+    let rows = statement.query_map([], |row| row.get(0)).map_err(database_error)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(database_error)
 }
 
 pub fn seen(db: &Connection) -> Result<HashMap<String, String>> {
@@ -188,6 +210,14 @@ fn acknowledge(db: &Connection, op_id: &str, file_id: &str) -> Result<()> {
 }
 
 pub fn apply(db: &mut Connection, changes: &[(String, Operation)]) -> Result<Vec<String>> {
+    apply_verified(db, changes, |_| Ok(()))
+}
+
+pub fn apply_verified(
+    db: &mut Connection,
+    changes: &[(String, Operation)],
+    verify: impl FnOnce(&Connection) -> Result<()>,
+) -> Result<Vec<String>> {
     let tx = db.transaction().map_err(database_error)?;
     let mut touched = BTreeSet::new();
     for (file_id, op) in changes {
@@ -208,6 +238,7 @@ pub fn apply(db: &mut Connection, changes: &[(String, Operation)]) -> Result<Vec
         tx.execute("UPDATE fn_sync_state SET applying=0 WHERE singleton=1", [])
             .map_err(database_error)?;
     }
+    verify(&tx)?;
     tx.commit().map_err(database_error)?;
     Ok(changed_notes)
 }
@@ -231,7 +262,7 @@ fn store_op(db: &Connection, op: &Operation) -> Result<bool> {
     }
     let note = op.note.as_ref();
     db.execute(
-        &format!("INSERT INTO fn_sync_ops({OP_COLUMNS}) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)"),
+        &format!("INSERT INTO fn_sync_ops({OP_COLUMNS}) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)"),
         params![
             op.id,
             op.note_id,
@@ -240,7 +271,9 @@ fn store_op(db: &Connection, op: &Operation) -> Result<bool> {
             note.map(|x| x.created_ms),
             note.map(|x| x.updated_ms),
             note.map(|x| x.favorite),
-            note.and_then(|x| x.remind_ms)
+            note.and_then(|x| x.remind_ms),
+            note.and_then(|x| x.image.as_ref()),
+            op.version
         ],
     )
     .map_err(database_error)?;
@@ -260,6 +293,9 @@ fn note_operations(db: &Connection, note_id: &str) -> Result<BTreeMap<String, Op
 
 fn project(db: &Connection, note_id: &str, touched: &mut BTreeSet<String>) -> Result<bool> {
     let operations = note_operations(db, note_id)?;
+    if operations.values().map(|op| op.version).collect::<BTreeSet<_>>().len() > 1 {
+        return Err("A note has incompatible sync history".into());
+    }
     let heads = find_heads(&operations)?;
     db.execute("DELETE FROM fn_sync_heads WHERE note_id=?1", [note_id])
         .map_err(database_error)?;
@@ -294,14 +330,14 @@ fn project(db: &Connection, note_id: &str, touched: &mut BTreeSet<String>) -> Re
     }
 
     db.execute(
-        "INSERT INTO notes(id,text,created_at,updated_at,favorite,remind_at) VALUES(?1,?2,?3,?4,?5,?6)
+        "INSERT INTO notes(id,text,created_at,updated_at,favorite,remind_at,image) VALUES(?1,?2,?3,?4,?5,?6,?7)
          ON CONFLICT(id) DO UPDATE SET text=excluded.text,created_at=excluded.created_at,updated_at=excluded.updated_at,
-           favorite=excluded.favorite,remind_at=excluded.remind_at
+           favorite=excluded.favorite,remind_at=excluded.remind_at,image=excluded.image
          WHERE notes.text IS NOT excluded.text OR notes.created_at IS NOT excluded.created_at
            OR notes.updated_at IS NOT excluded.updated_at OR notes.favorite IS NOT excluded.favorite
-           OR notes.remind_at IS NOT excluded.remind_at",
+           OR notes.remind_at IS NOT excluded.remind_at OR notes.image IS NOT excluded.image",
         params![note_id,winner.text,iso(winner.created_ms)?,iso(winner.updated_ms)?,winner.favorite,
-            winner.remind_ms.map(iso).transpose()?],
+            winner.remind_ms.map(iso).transpose()?,winner.image],
     ).map(|count| count > 0).map_err(database_error)
 }
 

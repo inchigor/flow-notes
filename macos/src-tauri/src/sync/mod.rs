@@ -4,7 +4,7 @@ mod oauth;
 mod protocol;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{atomic::Ordering, Mutex},
     time::Duration,
 };
@@ -17,7 +17,7 @@ use self::{
     drive::{https_client, Drive, RemoteFile, Storage},
     protocol::{Operation, Result, Vault},
 };
-use crate::{AppState, NOTES_RELOADED_EVENT};
+use crate::{images::ImageStore, AppState, NOTES_RELOADED_EVENT};
 
 const INTERVAL: Duration = Duration::from_secs(90);
 
@@ -183,7 +183,7 @@ fn run(app: &AppHandle) -> Result<()> {
         let refresh = read_secret(app, "refresh")?;
         let token = oauth::refresh(&http, &refresh)?;
         let drive = Drive::new(http, token);
-        transfer(&state.db, &drive, &vault, |changed| {
+        transfer(&state.db, &drive, &vault, Some(&state.images), |changed| {
             if let Ok(mut pending) = state.reminder_notify_pending_clear.lock() {
                 for id in changed {
                     pending.remove(id);
@@ -201,20 +201,86 @@ fn transfer(
     db: &Mutex<Connection>,
     storage: &dyn Storage,
     vault: &Vault,
-    on_changed: impl FnOnce(&[String]),
+    images: Option<&ImageStore>,
+    mut on_changed: impl FnMut(&[String]),
 ) -> Result<()> {
     let known = with_db(db, |db| journal::seen(db))?;
-    let files = storage.list(&vault.prefix())?;
-    let marker_name = verify_marker(storage, vault, &files)?;
-    let mut downloaded: Vec<(String, Operation)> = Vec::new();
     let prefix = vault.prefix();
+    let files = storage.list(&prefix)?;
+    let marker = verify_marker(storage, vault, &files)?;
+    let text_changes = download_operations(storage, vault, &known, &prefix, files.into_iter().filter(|file| file.name != marker))?;
+    let changed = with_db(db, |db| journal::apply(db, &text_changes))?;
+    if !changed.is_empty() {
+        on_changed(&changed);
+    }
+    for op in with_db(db, |db| journal::pending(db, 1))? {
+        upload_operation(db, storage, vault, &op)?;
+    }
+
+    if let Some(images) = images {
+        let prefix = vault.image_prefix();
+        let changes = download_operations(storage, vault, &known, &prefix, storage.list(&prefix)?)?;
+        let mut blobs = None;
+        let mut missing = Vec::new();
+        let apply = |db: &mut Connection, missing: &mut Vec<String>| {
+            journal::apply_verified(db, &changes, |projected| {
+                *missing = journal::image_ids(projected, false)?.into_iter()
+                    .filter(|id| !images.contains(id)).collect();
+                if missing.is_empty() { Ok(()) } else { Err("Images pending".into()) }
+            })
+        };
+        let mut result = with_db(db, |db| apply(db, &mut missing));
+        if !missing.is_empty() {
+            let entries = storage.list(&vault.blob_prefix())?;
+            for id in &missing {
+                let data = download_image(storage, vault, &entries, id)?;
+                with_db(db, |_| images.install(&data, Some(id)))?;
+            }
+            blobs = Some(entries);
+            result = with_db(db, |db| apply(db, &mut missing));
+        }
+        let changed = result?;
+        if !changed.is_empty() {
+            on_changed(&changed);
+        }
+
+        let mut verified = HashSet::new();
+        for op in with_db(db, |db| journal::pending(db, 2))? {
+            if let Some(image) = op.note.as_ref().and_then(|note| note.image.as_ref()) {
+                if verified.insert(image.clone()) {
+                    if blobs.is_none() {
+                        blobs = Some(storage.list(&vault.blob_prefix())?);
+                    }
+                    let entries = blobs.as_deref().unwrap_or_default();
+                    let name = vault.blob_name(image);
+                    if !entries.iter().any(|entry| entry.name == name) {
+                        let data = images.bytes(image)?;
+                        storage.upload(&name, &vault.encrypt_image(image, &data)?)?;
+                    } else {
+                        // A previous upload may have succeeded before its response was lost.
+                        download_image(storage, vault, entries, image)?;
+                    }
+                }
+            }
+            upload_operation(db, storage, vault, &op)?;
+        }
+    }
+
+    with_db(db, |db| journal::record_success(db))
+}
+
+fn download_operations(
+    storage: &dyn Storage,
+    vault: &Vault,
+    known: &HashMap<String, String>,
+    prefix: &str,
+    files: impl IntoIterator<Item = RemoteFile>,
+) -> Result<Vec<(String, Operation)>> {
+    let mut downloaded = Vec::new();
     let mut ids = HashMap::new();
-    for file in files.iter().filter(|file| file.name != marker_name) {
-        let expected = file
-            .name
-            .strip_prefix(&prefix)
-            .ok_or("Unexpected sync filename")?;
-        if let Some(first) = ids.insert(&file.id, expected) {
+    for file in files {
+        let expected = file.name.strip_prefix(prefix).ok_or("Unexpected sync filename")?;
+        if let Some(first) = ids.insert(file.id.clone(), expected.to_owned()) {
             if first != expected {
                 return Err("Conflicting Drive file metadata".into());
             }
@@ -223,20 +289,38 @@ fn transfer(
         if known.get(&file.id).is_some_and(|id| id == expected) {
             continue;
         }
-        let document = storage.download(file)?;
-        downloaded.push((file.id.clone(), vault.decrypt(&file.name, &document)?));
+        let document = storage.download(&file)?;
+        downloaded.push((file.id, vault.decrypt(&file.name, &document)?));
     }
-    let changed = with_db(db, |db| journal::apply(db, &downloaded))?;
-    if !changed.is_empty() {
-        on_changed(&changed);
+    Ok(downloaded)
+}
+
+fn download_image(storage: &dyn Storage, vault: &Vault, entries: &[RemoteFile], image: &str) -> Result<Vec<u8>> {
+    let name = vault.blob_name(image);
+    let mut error = "An image is waiting for its encrypted original".to_owned();
+    for file in entries.iter().filter(|file| file.name == name) {
+        match storage.download(file).and_then(|data| vault.decrypt_image(image, &name, &data)) {
+            Ok(data) => return Ok(data),
+            Err(failure) => error = failure,
+        }
     }
-    for op in with_db(db, |db| journal::pending(db))? {
-        let name = format!("{prefix}{}", op.id);
-        let document = vault.encrypt(&op)?;
-        let file_id = storage.upload(&name, &document)?;
-        with_db(db, |db| journal::record_upload(db, &op, &file_id))?;
-    }
-    with_db(db, |db| journal::record_success(db))
+    Err(error)
+}
+
+fn upload_operation(db: &Mutex<Connection>, storage: &dyn Storage, vault: &Vault, op: &Operation) -> Result<()> {
+    let file_id = storage.upload(&vault.operation_name(op), &vault.encrypt(op)?)?;
+    with_db(db, |db| journal::record_upload(db, op, &file_id))
+}
+
+pub fn collect_images(state: &AppState) -> Result<()> {
+    with_db(&state.db, |db| {
+        let mut keep: HashSet<_> = journal::image_ids(db, true)?.into_iter().collect();
+        let undo = state.deleted_batch.lock().map_err(|_| "Undo is unavailable")?;
+        if let Some(notes) = undo.as_ref() {
+            keep.extend(notes.iter().filter_map(|note| note.image.clone()));
+        }
+        state.images.collect(&keep)
+    })
 }
 
 fn verify_marker(storage: &dyn Storage, vault: &Vault, files: &[RemoteFile]) -> Result<String> {

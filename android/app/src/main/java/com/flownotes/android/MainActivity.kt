@@ -17,14 +17,18 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.flownotes.android.data.DraftSlot
 import com.flownotes.android.data.LocalPreferences
 import com.flownotes.android.data.ThemeMode
 import com.flownotes.android.reminder.ReminderCoordinator
@@ -32,6 +36,8 @@ import com.flownotes.android.ui.FlowNotesApp
 import com.flownotes.android.ui.FlowNotesTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
 
 enum class Page { TIMELINE, SETTINGS, CAPTURE }
 
@@ -42,6 +48,28 @@ class MainActivity : ComponentActivity() {
     private var focusNote by mutableStateOf<String?>(null)
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         refreshReminders()
+    }
+
+    private var cameraFile: String? = null
+    private var cameraSlot: DraftSlot? = null
+    private var pickerSlot: DraftSlot? = null
+    private var imageSaves by mutableIntStateOf(0)
+    private val savingImage get() = imageSaves > 0
+    private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val file = cameraFile?.let { File(captureDir(), it) }
+        val slot = cameraSlot
+        cameraFile = null
+        cameraSlot = null
+        if (file != null && slot != null && success) {
+            saveImages(listOf(captureUri(file)), slot, onFinished = { file.delete() })
+        } else {
+            file?.delete()
+        }
+    }
+    private val gallery = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val slot = pickerSlot
+        pickerSlot = null
+        if (uri != null && slot != null) saveImages(listOf(uri), slot)
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -55,6 +83,9 @@ class MainActivity : ComponentActivity() {
         } else {
             page = Page.valueOf(savedInstanceState.getString("page") ?: Page.TIMELINE.name)
             focusNote = savedInstanceState.getString("focus")
+            cameraFile = savedInstanceState.getString("cameraFile")
+            cameraSlot = savedInstanceState.getString("cameraSlot")?.let(DraftSlot::valueOf)
+            pickerSlot = savedInstanceState.getString("pickerSlot")?.let(DraftSlot::valueOf)
         }
         enableEdgeToEdge()
         setContent {
@@ -83,6 +114,9 @@ class MainActivity : ComponentActivity() {
                     onAskForNotifications = ::askForNotifications,
                     onOpenNotificationSettings = ::openNotificationSettings,
                     onAllowExact = ::openExactAlarmSettings,
+                    onCamera = ::takePhoto,
+                    onGallery = ::pickPhoto,
+                    savingImage = savingImage,
                 )
             }
         }
@@ -102,16 +136,30 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("page", page.name)
         outState.putString("focus", focusNote)
+        outState.putString("cameraFile", cameraFile)
+        outState.putString("cameraSlot", cameraSlot?.name)
+        outState.putString("pickerSlot", pickerSlot?.name)
         super.onSaveInstanceState(outState)
     }
 
     private fun open(incoming: Intent) {
         when (incoming.action) {
             ACTION_CAPTURE -> page = Page.CAPTURE
-            Intent.ACTION_SEND -> if (incoming.type == "text/plain") {
-                incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf(String::isNotBlank)
-                    ?.let(model::appendToCapture)
-                page = Page.CAPTURE
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {
+                if (incoming.type == "text/plain" && incoming.action == Intent.ACTION_SEND) {
+                    incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf(String::isNotBlank)
+                        ?.let(model::appendToCapture)
+                    page = Page.CAPTURE
+                } else if (incoming.type?.startsWith("image/") == true) {
+                    val photos = runCatching { sharedImages(incoming) }.getOrElse {
+                        imageError()
+                        emptyList()
+                    }
+                    if (photos.isNotEmpty()) {
+                        val caption = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                        saveImages(photos, caption = caption)
+                    }
+                }
             }
             ACTION_VIEW_NOTE -> if (incoming.data?.scheme == NOTE_SCHEME) {
                 focusNote = incoming.data?.schemeSpecificPart
@@ -119,6 +167,87 @@ class MainActivity : ComponentActivity() {
             }
             Intent.ACTION_MAIN -> page = Page.TIMELINE
         }
+    }
+
+    private fun draftSlot() = if (page == Page.CAPTURE) DraftSlot.CAPTURE else DraftSlot.TIMELINE
+
+    private fun captureDir() = File(cacheDir, "camera")
+    private fun captureUri(file: File): Uri = FileProvider.getUriForFile(this, "$packageName.camera", file)
+
+    private fun takePhoto() {
+        if (savingImage || cameraFile != null) return
+        val directory = captureDir()
+        directory.mkdirs()
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        directory.listFiles().orEmpty().filter { it.lastModified() < cutoff }.forEach { it.delete() }
+        val file = File(directory, "${UUID.randomUUID()}.jpg")
+        try {
+            check(file.createNewFile())
+            cameraFile = file.name
+            cameraSlot = draftSlot()
+            camera.launch(captureUri(file))
+        } catch (_: Exception) {
+            cameraFile = null
+            cameraSlot = null
+            file.delete()
+            imageError()
+        }
+    }
+
+    private fun pickPhoto() {
+        if (savingImage || pickerSlot != null) return
+        pickerSlot = draftSlot()
+        try {
+            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        } catch (_: ActivityNotFoundException) {
+            pickerSlot = null
+            imageError()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sharedImages(incoming: Intent): List<Uri> {
+        val extras = if (incoming.action == Intent.ACTION_SEND_MULTIPLE) {
+            if (Build.VERSION.SDK_INT >= 33) incoming.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else incoming.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        } else {
+            val uri = if (Build.VERSION.SDK_INT >= 33) incoming.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else incoming.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            listOfNotNull(uri)
+        }
+        val clips = incoming.clipData?.let { clip -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } }.orEmpty()
+        return (extras + clips).distinct().filter { it.scheme == "content" }
+    }
+
+    private fun saveImages(
+        photos: List<Uri>, slot: DraftSlot? = null, caption: String? = null, onFinished: () -> Unit = {},
+    ) {
+        lifecycleScope.launch {
+            imageSaves += 1
+            try {
+                for ((index, photo) in photos.withIndex()) {
+                    try {
+                        val id = model.saveImage(slot, photo, caption.takeIf { index == 0 })
+                        if (slot == DraftSlot.CAPTURE && page == Page.CAPTURE) closePage()
+                        else {
+                            focusNote = id
+                            page = Page.TIMELINE
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        imageError()
+                    }
+                }
+            } finally {
+                imageSaves -= 1
+                onFinished()
+            }
+        }
+    }
+
+    private fun imageError() {
+        android.widget.Toast.makeText(this, R.string.image_save_error, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun closePage() {

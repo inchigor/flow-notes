@@ -60,13 +60,13 @@
     <string name="language_en">English</string>
     <string name="language_ru">Русский</string>
     <string name="data">Данные</string>
-    <string name="import_json">Импортировать JSON</string>
-    <string name="export_json">Экспортировать JSON</string>
+    <string name="import_json">Импорт JSON или ZIP</string>
+    <string name="export_json">Экспорт текстовых заметок (JSON)</string>
     <string name="import_error">Не удалось прочитать файл Flow Notes. Заметки сохранены.</string>
     <string name="export_error">Не удалось записать файл.</string>
     <string name="import_result">Добавлено %1$d · Пропущено %2$d</string>
     <string name="export_result">Экспортировано %1$d</string>
-    <string name="export_details">JSON совместим с Flow Notes для macOS. Любой, у кого есть экспортированный файл, сможет прочитать заметки.</string>
+    <string name="export_details">JSON совместим со старыми версиями. ZIP-копия включает оригиналы изображений.</string>
     <string name="select_note">Выбрать</string>
     <string name="share_note">Поделиться</string>
     <string name="select_all">Выбрать все</string>
@@ -95,4 +95,11 @@
     <string name="sync_reconnect">Переподключить Google Drive</string>
     <string name="sync_error">Не удалось завершить синхронизацию</string>
     <string name="sync_auth_error">Авторизация Google отменена или завершилась ошибкой</string>
+    <string name="take_photo">Снять фото</string>
+    <string name="choose_image">Выбрать изображение</string>
+    <string name="open_image">Открыть изображение</string>
+    <string name="photo">Фото</string>
+    <string name="image_save_error">Не удалось сохранить изображение</string>
+    <string name="image_open_error">Не удалось открыть изображение</string>
+    <string name="export_images">Экспорт копии с изображениями</string>
 </resources>

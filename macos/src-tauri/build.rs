@@ -1,4 +1,11 @@
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rerun-if-changed=src/image_native.m");
+        for framework in ["AppKit", "CoreFoundation", "CoreGraphics", "ImageIO"] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+        cc::Build::new().file("src/image_native.m").compile("flow_notes_image");
+    }
     #[cfg(feature = "bundled-desktop-oauth")]
     bundle_desktop_oauth().unwrap_or_else(|error| panic!("{error}"));
     tauri_build::build()

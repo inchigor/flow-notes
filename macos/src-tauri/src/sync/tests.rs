@@ -123,23 +123,23 @@ fn note_and_journal_commit_together_and_paused_edits_are_retained() {
     insert(&db, "local", "first");
     insert(&db, "removed-before-consent", "must stay local");
     crate::delete_note_by_id(&db, "removed-before-consent").unwrap();
-    assert!(journal::pending(&db).unwrap().is_empty());
+    assert!(journal::pending(&db, 1).unwrap().is_empty());
     journal::enable(&mut db, &"a".repeat(32)).unwrap();
-    assert_eq!(journal::pending(&db).unwrap().len(), 1);
+    assert_eq!(journal::pending(&db, 1).unwrap().len(), 1);
     let tx = db.transaction().unwrap();
     insert(&tx, "uncommitted", "rollback");
     tx.rollback().unwrap();
-    assert_eq!(journal::pending(&db).unwrap().len(), 1);
+    assert_eq!(journal::pending(&db, 1).unwrap().len(), 1);
     assert!(!has_note(&db, "uncommitted"));
     journal::disable(&db).unwrap();
     let deleted =
         crate::delete_notes_in_transaction(&mut db, &["local".into()], &Default::default())
             .unwrap();
-    let pending = journal::pending(&db).unwrap();
+    let pending = journal::pending(&db, 1).unwrap();
     assert!(pending[1].note.is_none());
     assert_eq!(pending[1].parents, [pending[0].id.clone()]);
     crate::restore_notes_in_transaction(&mut db, &deleted).unwrap();
-    let pending = journal::pending(&db).unwrap();
+    let pending = journal::pending(&db, 1).unwrap();
     assert_eq!(pending[2].parents, [pending[1].id.clone()]);
     assert!(pending[2].note.is_some());
     assert!(!journal::state(&db).unwrap().enabled);
@@ -189,7 +189,7 @@ fn two_independent_databases_exchange_encrypted_changes_and_deduplicate_replays(
     journal::enable(&mut second, &vault.id).unwrap();
     let mac = Mutex::new(mac);
     let second = Mutex::new(second);
-    assert!(transfer(&mac, &drive, &vault, |_| {}).is_err());
+    assert!(transfer(&mac, &drive, &vault, None, |_| {}).is_err());
     assert!(drive.0.borrow().is_empty());
     drive
         .upload(
@@ -197,17 +197,128 @@ fn two_independent_databases_exchange_encrypted_changes_and_deduplicate_replays(
             &vault.encrypt(&marker).unwrap(),
         )
         .unwrap();
-    transfer(&mac, &drive, &vault, |_| {}).unwrap();
-    transfer(&second, &drive, &vault, |_| {}).unwrap();
-    transfer(&mac, &drive, &vault, |_| {}).unwrap();
+    transfer(&mac, &drive, &vault, None, |_| {}).unwrap();
+    transfer(&second, &drive, &vault, None, |_| {}).unwrap();
+    transfer(&mac, &drive, &vault, None, |_| {}).unwrap();
     assert!(has_note(&mac.lock().unwrap(), "second"));
     assert!(has_note(&second.lock().unwrap(), "mac"));
     assert_eq!(drive.0.borrow().len(), 3);
-    transfer(&mac, &drive, &vault, |_| {}).unwrap();
+    transfer(&mac, &drive, &vault, None, |_| {}).unwrap();
     assert_eq!(drive.0.borrow().len(), 3);
     assert!(drive
         .0
         .borrow()
         .iter()
         .all(|(_, bytes)| !bytes.windows(9).any(|chunk| chunk == b"Synthetic")));
+}
+
+const PHOTO: &[u8] = include_bytes!("../../../../shared/fixtures/photo.png");
+const IMAGE_WIRE: &str = include_str!("../../../../shared/fixtures/sync-image-v2.json");
+
+#[test]
+fn shared_photo_wire_authenticates_the_revision_and_original() {
+    let wire: serde_json::Value = serde_json::from_str(IMAGE_WIRE).unwrap();
+    let vault = Vault::parse(wire["recoveryKey"].as_str().unwrap()).unwrap();
+    let op: Operation = serde_json::from_value(wire["operation"].clone()).unwrap();
+    let image = op.note.as_ref().unwrap().image.as_ref().unwrap();
+    let blob_name = wire["blobName"].as_str().unwrap();
+    let op_name = wire["operationName"].as_str().unwrap();
+    let doc = URL_SAFE_NO_PAD.decode(wire["operationEnvelope"].as_str().unwrap()).unwrap();
+    let mut blob = URL_SAFE_NO_PAD.decode(wire["blobEnvelope"].as_str().unwrap()).unwrap();
+    assert_eq!(vault.operation_name(&op), op_name);
+    assert_eq!(vault.blob_name(image), blob_name);
+    assert_eq!(vault.decrypt(op_name, &doc).unwrap(), op);
+    assert_eq!(vault.encrypt_with_nonce(&op, doc[1..13].try_into().unwrap()).unwrap(), doc);
+    assert_eq!(vault.decrypt_image(image, blob_name, &blob).unwrap(), PHOTO);
+    assert!(vault.decrypt(&op_name.replace("fni1-", "fn1-"), &doc).is_err());
+    blob[30] ^= 1;
+    assert!(vault.decrypt_image(image, blob_name, &blob).is_err());
+}
+
+#[test]
+fn photo_sync_retries_and_projects_only_after_the_original_is_present() {
+    use std::{cell::Cell, fs};
+    let root = std::env::temp_dir().join(format!("flow-notes-photos-{}", uuid::Uuid::new_v4()));
+    let first_images = ImageStore::new(&root.join("first")).unwrap();
+    let next_images = ImageStore::new(&root.join("next")).unwrap();
+    let third_images = ImageStore::new(&root.join("third")).unwrap();
+    let image = first_images.install(PHOTO, None).unwrap();
+    let vault = Vault::new().unwrap();
+    let drive = MemoryDrive::default();
+    struct Faults<'a> {
+        inner: &'a MemoryDrive,
+        lose_blob_response: Cell<bool>,
+        hide_blobs: Cell<bool>,
+    }
+    impl Storage for Faults<'_> {
+        fn list(&self, prefix: &str) -> Result<Vec<RemoteFile>> {
+            if self.hide_blobs.get() && prefix.starts_with("fnb1-") { return Ok(Vec::new()); }
+            self.inner.list(prefix)
+        }
+        fn download(&self, file: &RemoteFile) -> Result<Vec<u8>> {
+            self.inner.download(file)
+        }
+        fn upload(&self, name: &str, data: &[u8]) -> Result<String> {
+            let id = self.inner.upload(name, data)?;
+            if name.starts_with("fnb1-") && self.lose_blob_response.replace(false) {
+                return Err("Synthetic connection loss after storing the original".into());
+            }
+            Ok(id)
+        }
+    }
+
+    let faults = Faults { inner: &drive, lose_blob_response: Cell::new(true), hide_blobs: Cell::new(false) };
+    let marker = vault.marker();
+    faults.upload(&vault.operation_name(&marker), &vault.encrypt(&marker).unwrap()).unwrap();
+    let mut first = database();
+    let mut next = database();
+    let mut old = database();
+    journal::enable(&mut first, &vault.id).unwrap();
+    journal::enable(&mut next, &vault.id).unwrap();
+    journal::enable(&mut old, &vault.id).unwrap();
+    insert(&first, "text-only", "Text for 2.0.0");
+    let photo = crate::insert_note(&first, "", true, Some("2030-01-01T10:00:00Z".into()), Some(image.clone())).unwrap();
+    let first = Mutex::new(first);
+    let next = Mutex::new(next);
+    let old = Mutex::new(old);
+
+    assert!(transfer(&first, &faults, &vault, Some(&first_images), |_| {}).is_err());
+    assert!(drive.list(&vault.image_prefix()).unwrap().is_empty());
+    assert_eq!(drive.list(&vault.blob_prefix()).unwrap().len(), 1);
+    transfer(&first, &faults, &vault, Some(&first_images), |_| {}).unwrap();
+    assert_eq!(drive.list(&vault.blob_prefix()).unwrap().len(), 1);
+    faults.hide_blobs.set(true);
+    assert!(transfer(&next, &faults, &vault, Some(&next_images), |_| {}).is_err());
+    assert!(!has_note(&next.lock().unwrap(), &photo.id));
+    assert!(has_note(&next.lock().unwrap(), "text-only"));
+    transfer(&old, &faults, &vault, None, |_| {}).unwrap();
+    assert!(!has_note(&old.lock().unwrap(), &photo.id));
+    assert!(has_note(&old.lock().unwrap(), "text-only"));
+
+    faults.hide_blobs.set(false);
+    transfer(&next, &faults, &vault, Some(&next_images), |_| {}).unwrap();
+    let synced = crate::select_note(&next.lock().unwrap(), &photo.id).unwrap().unwrap();
+    assert_eq!(synced.image.as_deref(), Some(image.as_str()));
+    assert!(synced.favorite && synced.remind_at.is_some());
+    assert_eq!(next_images.bytes(&image).unwrap(), PHOTO);
+    let deleted = crate::delete_notes_in_transaction(&mut first.lock().unwrap(), &[photo.id.clone()], &Default::default()).unwrap();
+    transfer(&first, &faults, &vault, Some(&first_images), |_| {}).unwrap();
+    transfer(&next, &faults, &vault, Some(&next_images), |_| {}).unwrap();
+    assert!(!has_note(&next.lock().unwrap(), &photo.id));
+
+    // A joining device does not download the original for a causally deleted note.
+    let mut third = database();
+    journal::enable(&mut third, &vault.id).unwrap();
+    let third = Mutex::new(third);
+    faults.hide_blobs.set(true);
+    transfer(&third, &faults, &vault, Some(&third_images), |_| {}).unwrap();
+    assert!(!third_images.contains(&image));
+
+    faults.hide_blobs.set(false);
+    crate::restore_notes_in_transaction(&mut first.lock().unwrap(), &deleted).unwrap();
+    transfer(&first, &faults, &vault, Some(&first_images), |_| {}).unwrap();
+    transfer(&third, &faults, &vault, Some(&third_images), |_| {}).unwrap();
+    assert!(has_note(&third.lock().unwrap(), &photo.id));
+    assert_eq!(third_images.bytes(&image).unwrap(), PHOTO);
+    fs::remove_dir_all(root).unwrap();
 }
