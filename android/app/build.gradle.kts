@@ -12,8 +12,8 @@ android {
         applicationId = "com.flownotes.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "2.1.0"
+        versionCode = 7
+        versionName = "2.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -1817,6 +1817,11 @@ fn main() {
         .plugin(build_autostart_plugin())
         .plugin(tauri_plugin_notification::init())
         .plugin(global_shortcut_plugin)
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Focused(true)) && matches!(window.label(), "main" | QUICK_CAPTURE_WINDOW) {
+                sync::opened(window.app_handle());
+            }
+        })
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
             fs::create_dir_all(&app_data_dir)?;

@@ -156,6 +156,11 @@ fn read_op(row: &Row<'_>) -> rusqlite::Result<Operation> {
     })
 }
 
+pub fn has_pending(db: &Connection) -> Result<bool> {
+    db.query_row("SELECT EXISTS(SELECT 1 FROM fn_sync_ops WHERE pushed=0)", [], |row| row.get(0))
+        .map_err(database_error)
+}
+
 pub fn pending(db: &Connection, version: u8) -> Result<Vec<Operation>> {
     let mut statement = db
         .prepare(&format!(

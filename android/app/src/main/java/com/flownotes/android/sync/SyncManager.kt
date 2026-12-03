@@ -63,8 +63,23 @@ internal class SyncManager(
 ) {
     private val secrets = SyncSecrets(app)
     private val gate = Mutex()
+    private val schedule = SyncSchedule()
     private val mutableStatus = MutableStateFlow(SyncStatus())
     val status = mutableStatus.asStateFlow()
+
+    fun noteChanged() = schedule.changed()
+
+    fun opened() = schedule.opened()
+
+    suspend fun runScheduled() {
+        while (true) {
+            try {
+                sync(schedule.nextTrigger())
+            } catch (_: SyncFailure) {
+                // The shared schedule carries the retry deadline.
+            }
+        }
+    }
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
         gate.withLock {
@@ -99,14 +114,18 @@ internal class SyncManager(
         journal.enable(vault.id)
         schedule()
         transfer(journal, drive, vault, app.images, ::applyNotes)
+        schedule.finished(retryable = false, more = journal.hasPending())
     }
 
     suspend fun setEnabled(enable: Boolean) = action {
         if (enable) {
             journal.enable(journal.state().vault ?: throw SyncFailure("Set up sync first"))
             schedule()
+            opened()
+            noteChanged()
         } else {
             journal.disable()
+            schedule.reset()
             WorkManager.getInstance(app).cancelUniqueWork(PERIODIC_CHANNEL)
         }
     }
@@ -118,9 +137,12 @@ internal class SyncManager(
         }
     }
 
-    suspend fun syncNow() = action {
+    suspend fun syncNow() = sync(SyncTrigger.MANUAL)
+
+    suspend fun syncPeriodically() = sync(SyncTrigger.PERIODIC)
+
+    private suspend fun sync(trigger: SyncTrigger) = action(trigger) {
         val state = journal.state()
-        if (!state.enabled) return@action
         val vault = secrets.read(state.vault ?: throw SyncFailure("Set up sync first"))
         val client = Identity.getAuthorizationClient(app.applicationContext)
         val request = syncAuthorization()
@@ -149,28 +171,56 @@ internal class SyncManager(
         app.images.collect(journal.imageIds(includePending = true) + app.images.undo.values)
     }
 
-    private suspend fun action(operation: suspend () -> Unit) = withContext(Dispatchers.IO) {
-        gate.withLock {
-            mutableStatus.value = mutableStatus.value.copy(busy = true, error = null)
-            try {
-                operation()
-                refreshStatus()
-            } catch (error: CancellationException) {
-                mutableStatus.value = mutableStatus.value.copy(busy = false)
-                throw error
-            } catch (error: Exception) {
-                val failure = when (error) {
-                    is SyncFailure -> error
-                    is ApiException -> SyncFailure(
-                        "Google authorization failed. Check the connection or reconnect in Sync settings.",
-                        retryable = error.statusCode in setOf(CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT),
-                    )
-                    is IOException -> SyncFailure("Google Drive could not reach the network", retryable = true)
-                    else -> SyncFailure("Could not verify or store sync data")
+    private suspend fun action(trigger: SyncTrigger? = null, operation: suspend () -> Unit) =
+        withContext(Dispatchers.IO) {
+            gate.withLock {
+                try {
+                    if (trigger != null && !shouldSync(trigger)) return@withLock
+                    mutableStatus.value = mutableStatus.value.copy(busy = true, error = null)
+                    operation()
+                    if (trigger != null) schedule.finished(retryable = false, more = journal.hasPending())
+                    refreshStatus()
+                } catch (error: CancellationException) {
+                    mutableStatus.value = mutableStatus.value.copy(busy = false)
+                    throw error
+                } catch (error: Exception) {
+                    val failure = when (error) {
+                        is SyncFailure -> error
+                        is ApiException -> SyncFailure(
+                            "Google authorization failed. Check the connection or reconnect in Sync settings.",
+                            retryable = error.statusCode in setOf(CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT),
+                        )
+                        is IOException -> SyncFailure("Google Drive could not reach the network", retryable = true)
+                        else -> SyncFailure("Could not verify or store sync data")
+                    }
+                    if (trigger != null) schedule.finished(retryable = failure.retryable)
+                    mutableStatus.value = mutableStatus.value.copy(busy = false, error = failure.message)
+                    try {
+                        refreshStatus(failure.message)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // A failed status read must not stop scheduled sync.
+                    }
+                    throw failure
                 }
-                refreshStatus(failure.message)
-                throw failure
             }
+        }
+
+    private suspend fun shouldSync(trigger: SyncTrigger): Boolean {
+        val state = journal.state()
+        if (!state.enabled) {
+            schedule.reset()
+            return false
+        }
+        if (trigger != SyncTrigger.MANUAL && schedule.backedOff()) return false
+        val age = state.lastSuccess?.let { System.currentTimeMillis() - it }
+        return when (trigger) {
+            SyncTrigger.DIRTY -> journal.hasPending()
+            SyncTrigger.OPEN -> age == null || age < 0 || age > 60_000
+            SyncTrigger.PERIODIC -> age == null || age < 0 || age > 60_000 || journal.hasPending()
+            SyncTrigger.RETRY -> schedule.retryDue()
+            SyncTrigger.MANUAL -> true
         }
     }
 
@@ -189,7 +239,7 @@ internal class SyncManager(
 
 class NotesSyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = try {
-        (applicationContext as FlowNotesApplication).sync.syncNow()
+        (applicationContext as FlowNotesApplication).sync.syncPeriodically()
         Result.success()
     } catch (failure: SyncFailure) {
         if (failure.retryable) Result.retry() else Result.failure()

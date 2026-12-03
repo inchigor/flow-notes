@@ -45,6 +45,12 @@ internal class SyncJournal(private val database: NotesDatabase) {
         }
     }
 
+    fun noteChanges() = database.invalidationTracker.createFlow("notes")
+
+    suspend fun hasPending(): Boolean = database.withTransaction {
+        raw.query("SELECT 1 FROM fn_sync_ops WHERE pushed=0 LIMIT 1").use { it.moveToFirst() }
+    }
+
     suspend fun pending(version: Int = 1): List<SyncOperation> = database.withTransaction {
         raw.operations("SELECT $OP_COLUMNS FROM fn_sync_ops WHERE pushed=0 AND version=? ORDER BY seq LIMIT 100", arrayOf(version))
     }

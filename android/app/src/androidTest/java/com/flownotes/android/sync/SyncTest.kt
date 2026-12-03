@@ -7,7 +7,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.flownotes.android.data.NoteImages
 import com.flownotes.android.data.NoteStore
 import com.flownotes.android.data.NotesDatabase
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -209,6 +212,36 @@ class SyncTest {
             }
         } finally {
             root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun observedNoteCommitWakesTheOutboxWithoutEchoingRemoteChanges() = runBlocking {
+        database().useDatabase { db ->
+            val journal = SyncJournal(db)
+            val notes = NoteStore(db)
+            val observations = Channel<Unit>(Channel.CONFLATED)
+            val observer = launch { journal.noteChanges().collect { observations.trySend(Unit) } }
+            try {
+                withTimeout(5_000) { observations.receive() }
+                val vault = SyncVault.create()
+                journal.enable(vault.id)
+                notes.create("local", "Local edit")
+                withTimeout(5_000) { observations.receive() }
+                assertTrue(journal.hasPending())
+
+                val pending = journal.pending().single()
+                journal.recordUpload(pending, "local-upload")
+                val remote = SyncOperation(
+                    id = "1".repeat(32), noteId = "remote", parents = emptyList(),
+                    note = pending.note?.copy(text = "Remote edit"),
+                )
+                journal.apply(listOf("remote-file" to remote))
+                withTimeout(5_000) { observations.receive() }
+                assertFalse(journal.hasPending())
+            } finally {
+                observer.cancel()
+            }
         }
     }
 

@@ -19,6 +19,19 @@ envelopes in the hidden `appDataFolder`, using only `drive.appdata`.
    The recovery key is held by macOS Keychain or wrapped by Android Keystore.
    Two offline devices can each deliver a scheduled reminder.
 
+## Automatic synchronization
+
+An enabled vault syncs four seconds after a committed local change. Consecutive
+changes share a single pass. Opening or returning to the app checks for updates
+if the last successful pass was more than 60 seconds ago. If a change arrives
+during a pass and remains queued, another pass follows. Manual and automatic
+passes share the same lock.
+
+macOS keeps a 90-second background interval. Android keeps a 15-minute
+WorkManager interval with a network requirement. Automatic retries after network
+errors back off from 15 seconds to five minutes. Local notes and queued changes
+remain available offline.
+
 ## Image notes and 2.0.0
 
 Image-capable clients use the same account and recovery key as 2.0.0.
@@ -27,6 +40,15 @@ comments appear on image-capable clients. Each original is encrypted before
 upload and verified before the receiving client displays the note. See the
 [image protocol](../shared/sync/PROTOCOL.md#image-notes) for the upload order,
 retries, and how local files and Drive history are retained.
+
+## Retention in Google Drive
+
+Deleting an image note creates an encrypted deletion record. Google Drive
+retains the original and the earlier revisions, including after local cleanup.
+This lets offline devices replay their history, apply concurrent edits, and
+restore deleted notes through Undo. Originals can also be shared by multiple
+notes or conflict copies. The current protocol has no automatic Drive cleanup
+or history compaction.
 
 ## Release prerequisites
 

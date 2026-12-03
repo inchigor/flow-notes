@@ -1,6 +1,6 @@
 {
   "name": "flow-notes",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "",
   "scripts": {
     "tauri:dev": "tauri dev",

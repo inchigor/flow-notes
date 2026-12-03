@@ -21,7 +21,8 @@ class FlowNotesApplication : Application() {
         Room.databaseBuilder(this, NotesDatabase::class.java, "flow-notes.db")
             .addMigrations(imagesMigration).addCallback(SyncJournal.callback(this)).build()
     }
-    internal val sync by lazy { SyncManager(this, SyncJournal(database)) }
+    private val journal by lazy { SyncJournal(database) }
+    internal val sync by lazy { SyncManager(this, journal) }
     internal val images by lazy { NoteImages(filesDir.resolve("images")) }
 
     override fun onCreate() {
@@ -34,6 +35,10 @@ class FlowNotesApplication : Application() {
             } catch (_: Exception) {
                 // Initialization must not block existing notes and reminders.
             }
+        }
+        background.launch { sync.runScheduled() }
+        background.launch {
+            journal.noteChanges().collect { sync.noteChanged() }
         }
         background.launch {
             while (true) {

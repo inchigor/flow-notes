@@ -2,14 +2,15 @@ mod drive;
 mod journal;
 mod oauth;
 mod protocol;
+mod schedule;
 
 use std::{
     collections::{HashMap, HashSet},
-    sync::{atomic::Ordering, Mutex},
-    time::Duration,
+    sync::{atomic::Ordering, Arc, Condvar, Mutex},
+    time::Instant,
 };
 
-use rusqlite::Connection;
+use rusqlite::{hooks::Action, Connection};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -19,12 +20,22 @@ use self::{
 };
 use crate::{images::ImageStore, AppState, NOTES_RELOADED_EVENT};
 
-const INTERVAL: Duration = Duration::from_secs(90);
+use schedule::{Schedule, Trigger};
 
-#[derive(Default)]
 pub struct SyncService {
     gate: Mutex<()>,
     error: Mutex<Option<String>>,
+    schedule: Arc<(Mutex<Schedule>, Condvar)>,
+}
+
+impl Default for SyncService {
+    fn default() -> Self {
+        Self {
+            gate: Mutex::new(()),
+            error: Mutex::new(None),
+            schedule: Arc::new((Mutex::new(Schedule::new(Instant::now())), Condvar::new())),
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -41,17 +52,46 @@ pub fn install(db: &mut Connection) -> Result<()> {
 }
 
 pub fn start(app: &AppHandle) {
+    let queue = app.state::<SyncService>().schedule.clone();
+    if let Ok(db) = app.state::<AppState>().db.lock() {
+        let queue = queue.clone();
+        db.update_hook(Some(move |action, _: &str, table: &str, _| {
+            if action == Action::SQLITE_INSERT && table == "fn_sync_ops" {
+                schedule_event(&queue, Schedule::changed);
+            }
+        }));
+    }
     let app = app.clone();
-    std::thread::spawn(move || loop {
-        let state = app.state::<AppState>();
-        if state.is_quitting.load(Ordering::SeqCst) {
-            break;
+    std::thread::spawn(move || {
+        let (schedule, wake) = &*queue;
+        loop {
+            let trigger = {
+                let Ok(mut schedule) = schedule.lock() else { return };
+                loop {
+                    if app.state::<AppState>().is_quitting.load(Ordering::SeqCst) { return; }
+                    let now = Instant::now();
+                    if let Some(trigger) = schedule.take(now) { break trigger; }
+                    let delay = schedule.next().saturating_duration_since(now);
+                    let Ok((next, _)) = wake.wait_timeout(schedule, delay) else { return };
+                    schedule = next;
+                }
+            };
+            let _ = run(&app, trigger);
         }
-        if with_db(&state.db, |db| journal::state(db)).is_ok_and(|value| value.enabled) {
-            let _ = run(&app);
-        }
-        std::thread::sleep(INTERVAL);
     });
+}
+
+fn schedule_event(queue: &(Mutex<Schedule>, Condvar), event: impl FnOnce(&mut Schedule, Instant)) {
+    if let Ok(mut schedule) = queue.0.lock() {
+        event(&mut schedule, Instant::now());
+        queue.1.notify_one();
+    }
+}
+
+pub fn opened(app: &AppHandle) {
+    if let Some(service) = app.try_state::<SyncService>() {
+        schedule_event(&service.schedule, Schedule::opened);
+    }
 }
 
 #[tauri::command]
@@ -128,6 +168,15 @@ pub async fn sync_set_enabled(app: AppHandle, enabled: bool) -> Result<()> {
                 journal::disable(db)
             }
         })?;
+        if enabled {
+            schedule_event(&service.schedule, |schedule, now| {
+                schedule.reset(now);
+                schedule.opened(now);
+                schedule.changed(now);
+            });
+        } else {
+            schedule_event(&service.schedule, Schedule::reset);
+        }
         set_error(&service, None);
         Ok(())
     })
@@ -149,7 +198,7 @@ pub async fn sync_recovery_key(app: AppHandle, window: tauri::WebviewWindow) -> 
 
 #[tauri::command]
 pub async fn sync_now(app: AppHandle) -> Result<()> {
-    blocking(move || run(&app)).await
+    blocking(move || run(&app, Trigger::Manual)).await
 }
 
 async fn blocking<T: Send + 'static>(
@@ -167,12 +216,29 @@ fn require_settings_window(window: &tauri::WebviewWindow) -> Result<()> {
     Ok(())
 }
 
-fn run(app: &AppHandle) -> Result<()> {
+fn run(app: &AppHandle, trigger: Trigger) -> Result<()> {
     let service = app.state::<SyncService>();
     let _guard = service.gate.lock().map_err(|_| "Sync is unavailable")?;
     let state = app.state::<AppState>();
     let status = with_db(&state.db, |db| journal::state(db))?;
     if !status.enabled || state.is_quitting.load(Ordering::SeqCst) {
+        schedule_event(&service.schedule, Schedule::reset);
+        return Ok(());
+    }
+
+    let age = status.last_success
+        .map(|at| chrono::Utc::now().timestamp_millis().saturating_sub(at))
+        .filter(|&ms| ms >= 0);
+    let required = match trigger {
+        // The hook can see remote or rolled-back writes. Check the committed
+        // outbox under the database lock before contacting Drive.
+        Trigger::Dirty => with_db(&state.db, |db| journal::has_pending(db))?,
+        Trigger::Open => age.map_or(true, |ms| ms > 60_000),
+        Trigger::Periodic | Trigger::Retry => age.map_or(true, |ms| ms >= 4_000),
+        Trigger::Manual => true,
+    };
+    if !required { return Ok(()); }
+    if trigger != Trigger::Manual && service.schedule.0.lock().is_ok_and(|schedule| schedule.backed_off(Instant::now())) {
         return Ok(());
     }
 
@@ -192,6 +258,8 @@ fn run(app: &AppHandle) -> Result<()> {
             let _ = app.emit(NOTES_RELOADED_EVENT, ());
         })
     })();
+    let more = result.is_ok() && with_db(&state.db, |db| journal::has_pending(db)).unwrap_or(false);
+    schedule_event(&service.schedule, |schedule, now| schedule.finished(now, result.is_ok(), more));
     set_error(&service, result.as_ref().err().cloned());
     let _ = app.emit("sync-status-changed", ());
     result
