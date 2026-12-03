@@ -21,6 +21,12 @@
   </p>
 
   <p><sub>Apple Silicon DMG · Android 8.0+ APK · <a href="https://github.com/inchigor/flow-notes/releases">Release notes and checksums</a></sub></p>
+
+  <p>
+    <a href="https://alternativeto.net/software/flow-notes/about/?utm_source=badge&amp;utm_medium=referral">
+      <img src="https://alternativeto.net/static/badges/badge-compact-color.svg" alt="Flow Notes | AlternativeTo" width="244" height="79">
+    </a>
+  </p>
 </div>
 
 <table>
