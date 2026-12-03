@@ -102,4 +102,23 @@
     <string name="image_save_error">Could not save this image</string>
     <string name="image_open_error">Could not open this image</string>
     <string name="export_images">Export backup with images</string>
+
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_free">Free · Open source · MIT</string>
+    <string name="about_guide">User guide</string>
+    <string name="about_site">Official website</string>
+    <string name="about_source">Source on GitHub</string>
+    <string name="about_changes">Changelog</string>
+    <string name="about_issues">Report an issue</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_license">MIT license</string>
+    <string name="about_check">Check for updates</string>
+    <string name="about_checking">Checking for updates…</string>
+    <string name="about_current">No newer version found.</string>
+    <string name="about_available">Version %1$s is available.</string>
+    <string name="about_release">Open release</string>
+    <string name="about_check_error">Could not check for updates.</string>
+    <string name="about_link_error">Could not open link.</string>
+    <string name="about_credits">Developed by inchigor</string>
 </resources>

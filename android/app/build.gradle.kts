@@ -29,6 +29,7 @@ android {
     buildTypes.getByName("debug").applicationIdSuffix = ".syncdev"
 
     sourceSets.getByName("main").assets.srcDir(rootProject.file("../shared/sync/schema"))
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("../macos/public/guide"))
     sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("../shared/fixtures"))
 
     buildFeatures { compose = true }

@@ -1,3 +1,4 @@
+mod about;
 mod image_backup;
 mod images;
 mod i18n;
@@ -1881,6 +1882,8 @@ fn main() {
             sync::sync_recovery_key,
             sync::sync_now,
             open_note_url,
+            about::get_app_version,
+            about::check_for_updates,
             create_note,
             images::create_image_note,
             images::paste_image_note,

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flow Notes · User guide</title>
+  <style>
+    :root { color-scheme: light dark }
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: auto; padding: 1.15rem }
+    nav { display: flex; flex-wrap: wrap; gap: .8rem }
+    section { display: none }
+    #ru:target, #en, #en:target { display: block }
+    #ru:target ~ #en { display: none }
+    h1 { margin: .7rem 0 }
+    h2 { font-size: 1.1rem; margin-bottom: .2rem }
+    p { margin: 0 0 .65rem }
+  </style>
+</head>
+<body>
+  <nav aria-label="Language / Язык">
+    <a id="settingsBack" href="/settings.html" hidden>← Settings / Настройки</a>
+    <a href="#en" lang="en">English</a>
+    <a href="#ru" lang="ru">Русский</a>
+  </nav>
+
+  <section id="ru" lang="ru">
+    <h1>Руководство Flow Notes</h1>
+    <h2>Текст и фотографии</h2>
+    <p>Напишите заметку в поле под лентой и нажмите кнопку сохранения. На macOS можно нажать Enter, а для новой строки — Shift+Enter.</p>
+    <p>На macOS вставьте скопированное изображение через ⌘V, перетащите его в окно или выберите через файловый диалог. На Android используйте камеру рядом с полем ввода, откройте галерею или выберите Flow Notes в системном меню «Поделиться». Фото можно сохранить без подписи. Нажмите миниатюру, чтобы открыть оригинал.</p>
+    <h2>Быстрая запись</h2>
+    <p>На macOS откройте «Быструю запись» из меню Flow Notes или сочетанием из настроек. Сохраните текст клавишей Enter. Фото можно вставить, перетащить или выбрать. Если окно закрывается при переходе к Finder, отключите скрытие при потере фокуса в настройках быстрой записи. На Android удерживайте значок Flow Notes на главном экране и выберите «Новая заметка». В этом окне можно сохранить текст и фото.</p>
+    <h2>Поиск, избранное и напоминания</h2>
+    <p>Поиск работает по тексту заметок, включая подписи к фото. Через меню заметки добавьте её в избранное или задайте напоминание. Разрешите уведомления в системных настройках. После случайного удаления сразу нажмите «Отменить».</p>
+    <h2>Синхронизация и второе устройство</h2>
+    <p>В разделе синхронизации создайте хранилище Google Drive и сохраните ключ восстановления в надёжном месте, например в менеджере паролей. На втором устройстве выберите подключение по ключу восстановления, войдите в тот же аккаунт Google и введите ключ. Текст и фотографии шифруются на устройстве до передачи. Можно работать офлайн, приостановить обмен или запустить его вручную.</p>
+    <h2>Резервная копия и восстановление</h2>
+    <p>В настройках резервных копий на Mac или в разделе данных на Android выберите экспорт копии с изображениями. Для восстановления импортируйте ZIP через тот же раздел. JSON переносит только текстовые заметки. Храните файлы экспорта отдельно и защищайте их как личные данные. Для повторного подключения к Drive сохраняйте ключ восстановления отдельно от копии.</p>
+    <h2>Ограничения синхронизации</h2>
+    <p>Клиенты 2.0.0 обмениваются текстовыми заметками, а фото и подписи к ним доступны в клиентах 2.1 и новее. Если оба устройства были офлайн, напоминание может прийти на каждом. Android может отложить фоновый обмен. После удаления фотозаметки Drive продолжает хранить зашифрованные оригиналы и историю изменений.</p>
+  </section>
+
+  <section id="en" lang="en">
+    <h1>Flow Notes user guide</h1>
+    <h2>Text and photos</h2>
+    <p>Type in the composer below the timeline and press Save. On macOS, press Enter to save or Shift+Enter for a new line.</p>
+    <p>On macOS, paste a copied image with ⌘V, drop it into the window, or choose it in the file picker. On Android, use the camera beside the composer, select an image from the gallery, or choose Flow Notes from the system Share menu. A photo can stand alone or have a caption. Select the thumbnail to open the original.</p>
+    <h2>Quick Capture</h2>
+    <p>On macOS, open Quick Capture from the Flow Notes menu or use the shortcut shown in Settings. Press Enter to save text. You can paste, drop, or pick a photo. If the panel closes when you switch to Finder, turn off hiding on focus loss in Quick Capture settings. On Android, long-press the Flow Notes launcher icon and choose New note to save text or a photo.</p>
+    <h2>Search, favorites, and reminders</h2>
+    <p>Search matches note text, including photo captions. Use the note menu to add a favorite or set a reminder. Allow notifications in your system settings. Select Undo right after an accidental deletion.</p>
+    <h2>Sync and a second device</h2>
+    <p>In sync settings, create a Google Drive vault and keep its recovery key somewhere private, such as a password manager. On your other device, choose the recovery-key option, sign in with the same Google account, and enter the key. Text and photos are encrypted on your device before upload. You can work offline, pause sync, or run it manually.</p>
+    <h2>Backup and restore</h2>
+    <p>Open Backup settings on macOS or Data settings on Android and choose Export backup with images. To restore, import the ZIP in the same section. JSON carries text notes only. Keep exported files separate and protect them as private data. Save the recovery key separately so you can reconnect to Drive.</p>
+    <h2>Sync limitations</h2>
+    <p>Version 2.0.0 syncs text notes. Photo notes and their captions require 2.1 or later. Two devices that were offline can each deliver a reminder. Android can delay background sync. Google Drive retains encrypted originals and revision history after you delete photo notes.</p>
+  </section>
+  <script src="desktop.js"></script>
+</body>
+</html>

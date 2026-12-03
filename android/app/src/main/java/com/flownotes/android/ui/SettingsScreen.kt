@@ -174,6 +174,8 @@ internal fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = 8.dp),
                 ) { Text(stringResource(R.string.export_images)) }
             }
+
+            AboutSettings(message)
         }
     }
 }

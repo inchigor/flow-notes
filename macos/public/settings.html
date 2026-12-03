@@ -155,11 +155,37 @@
       </section>
 
       <p id="settingsStatus" class="settings-status" aria-live="polite"></p>
+      <section class="settings-group" aria-labelledby="aboutHeading">
+        <h2 id="aboutHeading" data-i18n="About">About</h2>
+        <div class="about-brand">
+          <img src="/flow-notes.png" width="38" height="38" alt="">
+          <div>
+            <strong>Flow Notes</strong>
+            <div class="about-version" id="aboutVersion"></div>
+            <div class="about-version" data-i18n="Free · Open source · MIT">Free · Open source · MIT</div>
+          </div>
+        </div>
+        <div class="settings-actions about-actions">
+          <a class="settings-button" id="aboutGuide" href="/guide/index.html#en" data-i18n="User guide">User guide</a>
+          <button type="button" class="settings-button" data-about-link="site" data-i18n="Official website">Official website</button>
+          <button type="button" class="settings-button" data-about-link="source" data-i18n="Source on GitHub">Source on GitHub</button>
+          <button type="button" class="settings-button" data-about-link="changes" data-i18n="Changelog">Changelog</button>
+          <button type="button" class="settings-button" data-about-link="issues" data-i18n="Report an issue">Report an issue</button>
+          <button type="button" class="settings-button" data-about-link="privacy" data-i18n="Privacy policy">Privacy policy</button>
+          <button type="button" class="settings-button" data-about-link="license" data-i18n="MIT license">MIT license</button>
+          <button type="button" class="settings-button" id="aboutCheck" data-i18n="Check for updates">Check for updates</button>
+          <button type="button" class="settings-button" id="aboutRelease" hidden data-i18n="Open release">Open release</button>
+        </div>
+        <p id="aboutStatus" class="about-version" role="status" hidden></p>
+        <p class="about-version" data-i18n="Developed by inchigor">Developed by inchigor</p>
+      </section>
+
     </main>
 
     <script src="/translations.js"></script>
     <script src="/i18n.js"></script>
     <script src="/settings.js"></script>
     <script src="/sync-settings.js"></script>
+    <script src="/about.js"></script>
   </body>
 </html>

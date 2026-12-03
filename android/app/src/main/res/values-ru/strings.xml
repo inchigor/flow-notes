@@ -102,4 +102,23 @@
     <string name="image_save_error">Не удалось сохранить изображение</string>
     <string name="image_open_error">Не удалось открыть изображение</string>
     <string name="export_images">Экспорт копии с изображениями</string>
+
+    <string name="about_title">О приложении</string>
+    <string name="about_version">Версия %1$s</string>
+    <string name="about_free">Бесплатно · Открытый код · MIT</string>
+    <string name="about_guide">Руководство пользователя</string>
+    <string name="about_site">Официальный сайт</string>
+    <string name="about_source">Исходный код на GitHub</string>
+    <string name="about_changes">История изменений</string>
+    <string name="about_issues">Сообщить о проблеме</string>
+    <string name="about_privacy">Политика конфиденциальности</string>
+    <string name="about_license">Лицензия MIT</string>
+    <string name="about_check">Проверить обновления</string>
+    <string name="about_checking">Проверяем обновления…</string>
+    <string name="about_current">Новых версий нет.</string>
+    <string name="about_available">Доступна версия %1$s.</string>
+    <string name="about_release">Открыть релиз</string>
+    <string name="about_check_error">Не удалось проверить обновления.</string>
+    <string name="about_link_error">Не удалось открыть ссылку.</string>
+    <string name="about_credits">Разработчик — inchigor</string>
 </resources>
