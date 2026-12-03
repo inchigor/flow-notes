@@ -5,6 +5,8 @@ A local-first notes utility for macOS, built with Tauri.
 Flow Notes keeps notes on the device by default and supports optional
 [encrypted Google Drive synchronization](../sync.md) with Android.
 
+[User guide](../guide.md#english) · [Руководство](../guide.md#русский)
+
 ## Download
 
 Download the latest macOS installer from [GitHub Releases](https://github.com/inchigor/flow-notes/releases/tag/macos-v2.0.0).

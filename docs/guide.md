@@ -1,0 +1,33 @@
+# Flow Notes user guide / Руководство Flow Notes
+
+[English](#english) · [Русский](#русский)
+
+The guide is also available offline from **Settings → About → User guide** on macOS and Android.
+
+Руководство также доступно без сети в меню **Настройки → О приложении → Руководство пользователя** на обеих платформах.
+
+## English
+
+| Task | How to do it |
+| --- | --- |
+| Write a note | Use the composer below the timeline. On macOS, Enter saves and Shift+Enter starts a new line. |
+| Save a photo | On macOS, paste with ⌘V, drag an image into the app, or use the file picker. On Android, take a photo, choose from the gallery, or share an image to Flow Notes. A caption is optional. Tap or click the thumbnail to view the original. |
+| Open Quick Capture | On macOS, use the Flow Notes menu or the shortcut shown in Settings. You can paste, drop, or pick a photo there. Turn off hiding on focus loss if the panel closes while dragging from Finder. On Android, long-press the launcher icon and choose **New note**. |
+| Find and revisit a note | Search note text and photo captions. Use the note menu to favorite an item or set a reminder. Allow notifications in your operating system. Select **Undo** immediately after an accidental deletion. |
+| Enable encrypted sync | Create a vault in sync settings. Keep the recovery key privately and use it with the same Google account on the second device. Flow Notes encrypts notes and photos before uploading them to Google Drive. Notes are available offline, and you can pause sync or run it manually. |
+| Back up and restore | In **Backup** on macOS or **Data** on Android, export a ZIP backup with images. Import that ZIP to restore. JSON carries text notes only. Protect exported files and keep the recovery key separately so you can reconnect to Drive. |
+
+Clients on 2.0.0 exchange text notes. Photo notes and captions require 2.1 or later. Android may defer background sync, and two offline devices can both deliver a reminder. Google Drive retains encrypted originals and revision history after you delete photo notes. [Synchronization details](sync.md)
+
+## Русский
+
+| Задача | Как выполнить |
+| --- | --- |
+| Написать заметку | Введите текст в поле под лентой. На macOS нажмите Enter для сохранения или Shift+Enter для новой строки. |
+| Сохранить фото | На macOS вставьте изображение через ⌘V, перетащите его в окно или выберите в файловом диалоге. На Android сделайте снимок, выберите фото из галереи или отправьте его в Flow Notes через «Поделиться». Подпись необязательна. Нажмите миниатюру, чтобы открыть оригинал. |
+| Открыть быструю запись | На macOS используйте меню Flow Notes или сочетание из настроек. В окно можно вставить, перетащить или выбрать фото. Если окно закрывается при переходе к Finder, отключите скрытие при потере фокуса. На Android удерживайте значок Flow Notes и выберите **Новая заметка**. |
+| Найти заметку и вернуться к ней | Поиск работает по тексту и подписям к фото. В меню заметки можно добавить её в избранное или задать напоминание. Разрешите уведомления в системных настройках. После случайного удаления сразу нажмите **Отменить**. |
+| Включить зашифрованную синхронизацию | Создайте хранилище в настройках синхронизации, сохраните ключ восстановления в надёжном месте. На втором устройстве войдите в тот же аккаунт Google и подключитесь по ключу. Flow Notes шифрует заметки и фото перед отправкой в Google Drive. Можно работать офлайн, приостановить обмен или запустить его вручную. |
+| Создать копию и восстановить заметки | В разделе **Резервные копии** на macOS или **Данные** на Android экспортируйте ZIP с изображениями. Для восстановления импортируйте этот ZIP. JSON переносит только текстовые заметки. Защищайте файлы экспорта и храните ключ восстановления отдельно, чтобы повторно подключиться к Drive. |
+
+Клиенты 2.0.0 обмениваются текстовыми заметками. Для фото и подписей требуется версия 2.1 или новее. Android может отложить фоновый обмен, а два офлайн-устройства могут показать одно напоминание. Google Drive хранит зашифрованные оригиналы и историю изменений после удаления фотозаметки. [Подробности синхронизации](sync.md)

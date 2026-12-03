@@ -1,5 +1,16 @@
 # Android changelog
 
+## 2.1.1 — Unreleased
+
+- About in Settings shows the installed version, an offline English and Russian guide, project and privacy links, and a manual version check for this platform.
+- Enabled sync starts about four seconds after a local change, combines consecutive changes, and checks when the app returns after 60 seconds without a successful sync. Network retries back off.
+
+## 2.1.0 — Unreleased
+
+- Photo notes support optional captions, previews, favorites, reminders, deletion, and Undo. Take a photo, pick an image, or share it to Flow Notes. Quick Capture accepts photos.
+- Encrypted Google Drive sync exchanges photos between image-capable clients. Text notes continue to sync with 2.0.0.
+- Export and restore ZIP backups with original images.
+
 ## 2.0.0 - 2026-12-02
 
 - Optional, end-to-end encrypted Google Drive synchronization with macOS.

@@ -39,6 +39,12 @@
   </tr>
 </table>
 
+## User guide
+
+[English](docs/guide.md#english) · [Русский](docs/guide.md#русский)
+
+The 2.1.1 guide is also available offline in **Settings → About**. The About section shows the installed version and checks for platform updates when you select **Check for updates**.
+
 ## Capture and find
 
 - **Quick Capture** puts a new note one shortcut away.
@@ -51,9 +57,9 @@
 
 ## Your notes stay on your device
 
-Each app stores notes in a local SQLite database and works offline. Flow Notes includes no telemetry. You can move notes between devices with a [portable JSON file](shared/README.md).
+Each app works offline and stores note records in a local SQLite database, with photo originals kept in separate local files. Flow Notes includes no telemetry. You can move notes between devices with a [portable JSON file](shared/README.md).
 
-Flow Notes 2.0.0 adds [optional encrypted Google Drive sync](docs/sync.md) across macOS and Android. Synchronization starts only when you connect a vault. Note revisions are encrypted on your device, and a recovery key connects your other device.
+Flow Notes 2.0.0 adds [optional encrypted Google Drive sync](docs/sync.md) across macOS and Android. Synchronization starts only when you connect a vault. Note revisions and photo originals are encrypted on your device before upload. A recovery key connects your other device.
 
 [App homepage](https://inchigor.com/flow-notes/) · [Privacy policy](https://inchigor.com/flow-notes/privacy/) · [Terms of use](https://inchigor.com/flow-notes/terms/)
 
