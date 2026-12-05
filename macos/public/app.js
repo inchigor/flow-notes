@@ -1039,6 +1039,10 @@ if (openSettingsButton) {
   });
 }
 
+globalThis.flowTheme?.start().catch((error) => {
+  console.error(error);
+});
+
 loadNoteTextSize().catch((error) => {
   console.error(error);
 });

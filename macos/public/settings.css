@@ -67,9 +67,9 @@ body {
   width: 32px;
   height: 19px;
   margin: 0;
-  border: 1px solid #cad4ce;
+  border: 1px solid var(--control-border);
   border-radius: 99px;
-  background: #dce3df;
+  background: var(--switch-track);
   cursor: pointer;
   transition: background-color 140ms ease;
 }
@@ -82,7 +82,7 @@ body {
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--switch-knob);
   box-shadow: 0 1px 3px rgba(25, 46, 35, 0.15);
   transition: transform 140ms ease;
 }
@@ -141,38 +141,44 @@ body {
   accent-color: var(--accent);
 }
 
-.text-size-options {
+.text-size-options,
+.theme-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
 
-.text-size-options legend {
+.text-size-options legend,
+.theme-options legend {
   margin-bottom: 10px;
 }
 
-.text-size-options .settings-choice {
+.text-size-options .settings-choice,
+.theme-options .settings-choice {
   justify-content: center;
   margin: 0;
   padding: 10px 6px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #f9fbfa;
+  background: var(--field);
   cursor: pointer;
 }
 
-.text-size-options .settings-choice:has(input:checked) {
-  border-color: #9cbcaf;
+.text-size-options .settings-choice:has(input:checked),
+.theme-options .settings-choice:has(input:checked) {
+  border-color: var(--control-border-strong);
   background: var(--accent-soft);
   color: var(--accent-strong);
 }
 
-.text-size-options .settings-choice:has(input:focus-visible) {
+.text-size-options .settings-choice:has(input:focus-visible),
+.theme-options .settings-choice:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.text-size-options input {
+.text-size-options input,
+.theme-options input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -197,7 +203,7 @@ body {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0 10px;
-  background: #f9fbfa;
+  background: var(--field);
   color: var(--ink);
   outline: none;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
@@ -248,7 +254,7 @@ body {
 
 .settings-button:hover,
 .settings-button:focus-visible {
-  border-color: #9cbcaf;
+  border-color: var(--control-border-strong);
   background: var(--accent-soft);
   color: var(--ink);
 }

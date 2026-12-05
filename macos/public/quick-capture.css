@@ -1,5 +1,6 @@
 html,
 body {
+  color-scheme: dark;
   --ink: #edf3ef;
   --muted: #a7b7af;
   --muted-soft: #8f9f98;

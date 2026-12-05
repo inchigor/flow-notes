@@ -39,18 +39,21 @@ const NOTES_CHANGED_EVENT: &str = "notes-changed";
 const NOTES_RELOADED_EVENT: &str = "notes-reloaded";
 const QUICK_CAPTURE_FOCUS_EVENT: &str = "quick-capture-focus";
 const NOTE_TEXT_SIZE_CHANGED_EVENT: &str = "note-text-size-changed";
+const THEME_CHANGED_EVENT: &str = "theme-changed";
 const LOGIN_LAUNCH_ARG: &str = "--login-launch";
 const LAUNCH_AGENT_LABEL: &str = "Flow Notes";
 const LEGACY_LAUNCH_AGENT_LABEL: &str = "flow-notes";
 const SETTING_LAUNCH_AT_LOGIN: &str = "launch_at_login";
 const SETTING_LAUNCH_BEHAVIOR: &str = "launch_behavior";
 const SETTING_NOTE_TEXT_SIZE: &str = "note_text_size";
+const SETTING_THEME: &str = "theme";
 const SETTING_QUICK_CAPTURE_SHORTCUT: &str = "quick_capture_shortcut";
 const SETTING_HIDE_QUICK_CAPTURE_ON_BLUR: &str = "hide_quick_capture_on_blur";
 const SETTING_AUTOMATIC_BACKUPS: &str = "automatic_backups";
 const SETTING_LAST_AUTOMATIC_BACKUP_AT: &str = "last_automatic_backup_at";
 const DEFAULT_LAUNCH_BEHAVIOR: &str = "background";
 const DEFAULT_NOTE_TEXT_SIZE: &str = "default";
+const DEFAULT_THEME: &str = "system";
 const AUTOMATIC_BACKUP_FORMAT: &str = "flow-notes-backup";
 const AUTOMATIC_BACKUP_VERSION: u32 = 1;
 const AUTOMATIC_BACKUP_RETENTION: usize = 14;
@@ -198,6 +201,7 @@ struct AppSettings {
     launch_at_login: bool,
     launch_behavior: String,
     note_text_size: String,
+    theme: String,
     quick_capture_shortcut: String,
     hide_quick_capture_on_blur: bool,
     automatic_backups: bool,
@@ -342,6 +346,29 @@ fn normalize_note_text_size(value: &str) -> Result<String, String> {
     }
 }
 
+fn normalize_theme(value: &str) -> Result<String, String> {
+    match value.trim() {
+        "system" | "light" | "dark" => Ok(value.trim().to_string()),
+        _ => Err("Theme must be system, light, or dark".to_string()),
+    }
+}
+
+fn apply_native_theme(app: &AppHandle, preference: &str) {
+    for label in ["main", SETTINGS_WINDOW] {
+        let Some(window) = app.get_webview_window(label) else {
+            continue;
+        };
+        let result = match preference {
+            "light" => window.set_theme(Some(tauri::Theme::Light)),
+            "dark" => window.set_theme(Some(tauri::Theme::Dark)),
+            _ => window.set_theme(None),
+        };
+        if let Err(error) = result {
+            eprintln!("Failed to apply native theme to {label}: {error}");
+        }
+    }
+}
+
 fn is_login_launch() -> bool {
     std::env::args().any(|arg| arg == LOGIN_LAUNCH_ARG)
 }
@@ -391,6 +418,10 @@ fn ensure_settings(app: &tauri::App, db: &Connection) -> Result<(String, bool), 
         set_setting(db, SETTING_NOTE_TEXT_SIZE, DEFAULT_NOTE_TEXT_SIZE)?;
     }
 
+    if get_setting(db, SETTING_THEME)?.is_none() {
+        set_setting(db, SETTING_THEME, DEFAULT_THEME)?;
+    }
+
     if get_setting(db, SETTING_AUTOMATIC_BACKUPS)?.is_none() {
         set_setting(db, SETTING_AUTOMATIC_BACKUPS, "1")?;
     }
@@ -417,6 +448,8 @@ fn read_settings(db: &Connection) -> Result<AppSettings, String> {
         .unwrap_or_else(|| DEFAULT_LAUNCH_BEHAVIOR.to_string());
     let note_text_size = get_setting(db, SETTING_NOTE_TEXT_SIZE)?
         .unwrap_or_else(|| DEFAULT_NOTE_TEXT_SIZE.to_string());
+    let theme = get_setting(db, SETTING_THEME)?
+        .unwrap_or_else(|| DEFAULT_THEME.to_string());
     let automatic_backups = setting_to_bool(
         &get_setting(db, SETTING_AUTOMATIC_BACKUPS)?.unwrap_or_else(|| "1".to_string()),
     );
@@ -426,6 +459,7 @@ fn read_settings(db: &Connection) -> Result<AppSettings, String> {
         launch_at_login,
         launch_behavior,
         note_text_size,
+        theme,
         quick_capture_shortcut,
         hide_quick_capture_on_blur,
         automatic_backups,
@@ -1574,6 +1608,24 @@ fn set_note_text_size(
 }
 
 #[tauri::command]
+fn set_theme(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    theme: String,
+) -> Result<String, String> {
+    let next = normalize_theme(&theme)?;
+    {
+        let db = state.db.lock().map_err(|error| error.to_string())?;
+        set_setting(&db, SETTING_THEME, &next)?;
+    }
+
+    apply_native_theme(&app, &next);
+    let _ = app.emit(THEME_CHANGED_EVENT, &next);
+
+    Ok(next)
+}
+
+#[tauri::command]
 fn show_settings(app: AppHandle) -> Result<(), String> {
     show_settings_window(&app);
     Ok(())
@@ -1832,6 +1884,10 @@ fn main() {
             sync::install(&mut db).map_err(std::io::Error::other)?;
             let (shortcut, hide_on_blur) =
                 ensure_settings(app, &db).map_err(std::io::Error::other)?;
+            let theme = get_setting(&db, SETTING_THEME)
+                .map_err(std::io::Error::other)?
+                .unwrap_or_else(|| DEFAULT_THEME.to_string());
+            apply_native_theme(app.handle(), &theme);
 
             // The parallel sync build must not modify or take over the stable app's login item or shortcut.
             if app.config().identifier == "com.flownotes.desktop" {
@@ -1904,6 +1960,7 @@ fn main() {
             set_launch_at_login,
             set_launch_behavior,
             set_note_text_size,
+            set_theme,
             set_quick_capture_shortcut,
             reset_quick_capture_shortcut,
             set_hide_quick_capture_on_blur,
@@ -2180,6 +2237,14 @@ mod tests {
     }
 
     #[test]
+    fn theme_preference_is_normalized() {
+        assert_eq!(normalize_theme("system").unwrap(), "system");
+        assert_eq!(normalize_theme(" light ").unwrap(), "light");
+        assert_eq!(normalize_theme("dark").unwrap(), "dark");
+        assert!(normalize_theme("midnight").is_err());
+    }
+
+    #[test]
     fn reopening_existing_database_preserves_notes_and_settings() {
         let path = std::env::temp_dir().join(format!("flow-notes-upgrade-{}.db", Uuid::new_v4()));
         let reminder = "2099-05-27T11:00:00.000Z";
@@ -2195,6 +2260,7 @@ mod tests {
             )
             .expect("reminder should save");
             set_setting(&db, SETTING_NOTE_TEXT_SIZE, "large").expect("text size should save");
+            set_setting(&db, SETTING_THEME, "dark").expect("theme should save");
             set_setting(&db, SETTING_QUICK_CAPTURE_SHORTCUT, shortcut)
                 .expect("shortcut should save");
             set_setting(&db, SETTING_AUTOMATIC_BACKUPS, "1").expect("backup setting should save");
@@ -2216,6 +2282,12 @@ mod tests {
                     .expect("text size should load")
                     .as_deref(),
                 Some("large")
+            );
+            assert_eq!(
+                get_setting(&db, SETTING_THEME)
+                    .expect("theme should load")
+                    .as_deref(),
+                Some("dark")
             );
             assert_eq!(
                 get_setting(&db, SETTING_QUICK_CAPTURE_SHORTCUT)

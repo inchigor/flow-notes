@@ -262,7 +262,7 @@ body {
 
 .note:hover,
 .note:focus-within {
-  background: rgba(229, 239, 234, 0.3);
+  background: var(--hover);
 }
 
 .note-time {
@@ -307,7 +307,7 @@ body {
   max-height: 260px;
   min-height: 34px;
   resize: none;
-  border: 1px solid rgba(40, 124, 107, 0.22);
+  border: 1px solid var(--control-border-strong);
   border-radius: 6px;
   padding: 6px 8px;
   outline: none;
@@ -419,7 +419,7 @@ body {
 }
 
 .reminder-preset.active {
-  border-color: rgba(40, 124, 107, 0.36);
+  border-color: var(--control-border-strong);
   color: var(--accent-strong);
 }
 
@@ -445,7 +445,7 @@ body {
 }
 
 .reminder-input:focus {
-  border-color: rgba(40, 124, 107, 0.36);
+  border-color: var(--control-border-strong);
   box-shadow: 0 0 0 3px var(--focus-soft);
 }
 
@@ -513,7 +513,7 @@ body {
 .composer-region {
   padding: 22px 38px 28px;
   border-top: 1px solid var(--line-soft);
-  background: #f5f7f6;
+  background: var(--composer-bg);
 }
 
 .composer {
@@ -531,7 +531,7 @@ body {
 }
 
 .composer:focus-within {
-  border-color: #a3c7b9;
+  border-color: var(--control-border-strong);
   box-shadow: var(--glass-shadow), 0 0 0 2px var(--focus-soft);
 }
 
@@ -782,7 +782,7 @@ body {
   border-radius: 8px;
   background: var(--panel);
   color: var(--ink);
-  box-shadow: 0 5px 18px rgba(24, 35, 32, 0.14);
+  box-shadow: 0 5px 18px var(--overlay);
 }
 
 .note-context-menu {
@@ -814,7 +814,7 @@ body {
 }
 
 .delete-notes-dialog::backdrop {
-  background: rgba(24, 35, 32, 0.24);
+  background: var(--overlay);
 }
 
 .note.selected {

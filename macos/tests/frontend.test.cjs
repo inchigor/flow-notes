@@ -201,6 +201,48 @@ test("Stylesheet: selected favorite uses a solid fill", () => {
   assert.match(style, /\.icon-button\.favorite\.active \.ui-icon\s*\{\s*fill:\s*currentColor;/u);
 });
 
+test("Theme: system follows the OS and explicit choices are cached", async () => {
+  const storage = new Map([["flow-notes:theme", "system"]]);
+  const root = { dataset: {}, style: {} };
+  const media = { matches: true, listener: null, addEventListener(_name, listener) { this.listener = listener; } };
+  const events = [];
+  class CustomEvent {
+    constructor(type, init = {}) { this.type = type; this.detail = init.detail; }
+  }
+  const context = vm.createContext({
+    CustomEvent,
+    console,
+    document: { documentElement: root },
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+    matchMedia: () => media,
+    window: { dispatchEvent: (event) => events.push(event) },
+  });
+  const script = path.join(__dirname, "..", "public", "theme.js");
+  vm.runInContext(fs.readFileSync(script, "utf8"), context, { filename: script });
+
+  await context.flowTheme.start();
+  assert.equal(root.dataset.theme, "dark");
+  assert.equal(context.flowTheme.preference(), "system");
+
+  context.flowTheme.apply("light");
+  assert.equal(root.dataset.theme, "light");
+  assert.equal(storage.get("flow-notes:theme"), "light");
+  assert.equal(events.at(-1).detail.effective, "light");
+
+  media.matches = false;
+  media.listener();
+  assert.equal(root.dataset.theme, "light");
+
+  context.flowTheme.apply("system");
+  assert.equal(root.dataset.theme, "light");
+  media.matches = true;
+  media.listener();
+  assert.equal(root.dataset.theme, "dark");
+});
+
 test("note links render safely, open through the bridge, and keep editing and selection", async () => {
   const harness = await load("app");
   const text = '<img src=x> (https://example.org/a_(b)), HTTP://example.net:8080/a. file:///tmp/file';

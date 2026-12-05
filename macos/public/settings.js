@@ -5,6 +5,7 @@ const quickCaptureShortcutInput = document.querySelector("#quickCaptureShortcut"
 const saveShortcutButton = document.querySelector("#saveShortcut");
 const resetShortcutButton = document.querySelector("#resetShortcut");
 const hideQuickCaptureOnBlurInput = document.querySelector("#hideQuickCaptureOnBlur");
+const themeInputs = document.querySelectorAll('input[name="themePreference"]');
 const noteTextSizeInputs = document.querySelectorAll('input[name="noteTextSize"]');
 const automaticBackupsInput = document.querySelector("#automaticBackups");
 const lastBackupLabel = document.querySelector("#lastBackupLabel");
@@ -65,6 +66,10 @@ function setSettingsBusy(isBusy) {
   }
 
   noteTextSizeInputs.forEach((input) => {
+    input.disabled = isBusy;
+  });
+
+  themeInputs.forEach((input) => {
     input.disabled = isBusy;
   });
 
@@ -216,6 +221,12 @@ function setNoteTextSizeValue(value) {
   });
 }
 
+function setThemeValue(value) {
+  themeInputs.forEach((input) => {
+    input.checked = input.value === value;
+  });
+}
+
 function formatLastBackup(value) {
   if (!value) {
     return t("Never");
@@ -247,6 +258,7 @@ function applySettingsToForm(settings) {
   setLaunchBehaviorValue(settings.launch_behavior || "background");
   setShortcutAccelerator(settings.quick_capture_shortcut || "");
   hideQuickCaptureOnBlurInput.checked = Boolean(settings.hide_quick_capture_on_blur);
+  setThemeValue(settings.theme || "system");
   setNoteTextSizeValue(settings.note_text_size || "default");
   if (automaticBackupsInput) {
     automaticBackupsInput.checked = Boolean(settings.automatic_backups);
@@ -419,6 +431,32 @@ async function handleNoteTextSizeChange(event) {
   }
 }
 
+async function handleThemeChange(event) {
+  if (settingsBusy || !event.target.checked || !globalThis.flowTheme) {
+    return;
+  }
+
+  setSettingsBusy(true);
+  setSettingsStatus("");
+
+  try {
+    const theme = await globalThis.flowTheme.set(event.target.value);
+    setThemeValue(theme);
+    setSettingsStatus(t("Theme updated"));
+  } catch (error) {
+    console.error(error);
+    try {
+      const settings = await invokeTauri("get_settings");
+      setThemeValue(settings.theme || "system");
+    } catch (reloadError) {
+      console.error(reloadError);
+    }
+    setSettingsStatus(flowLocale.errorText(error, "Could not update theme"), { error: true });
+  } finally {
+    setSettingsBusy(false);
+  }
+}
+
 async function handleAutomaticBackupsChange() {
   if (settingsBusy || !automaticBackupsInput) {
     return;
@@ -515,6 +553,9 @@ if (getTauriInvoke()) {
   noteTextSizeInputs.forEach((input) => {
     input.addEventListener("change", handleNoteTextSizeChange);
   });
+  themeInputs.forEach((input) => {
+    input.addEventListener("change", handleThemeChange);
+  });
   if (automaticBackupsInput) {
     automaticBackupsInput.addEventListener("change", handleAutomaticBackupsChange);
   }
@@ -546,6 +587,10 @@ if (getTauriInvoke()) {
     }
   });
 
+  globalThis.flowTheme?.start().catch((error) => {
+    console.error(error);
+  });
+
   loadSettings().catch((error) => {
     console.error(error);
     setSettingsStatus(flowLocale.errorText(error, "Could not load settings"), { error: true });
@@ -569,4 +614,7 @@ window.addEventListener("flow-language", () => {
   languageMenu.value = flowLocale.preference();
   lastBackupLabel.textContent = t("Last backup: {date}", { date: formatLastBackup(lastBackupAt) });
   setSettingsStatus("");
+});
+window.addEventListener("flow-theme", (event) => {
+  if (!settingsBusy) setThemeValue(event.detail.preference);
 });

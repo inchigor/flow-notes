@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title data-i18n="Settings">Settings</title>
+    <script src="/theme-boot.js"></script>
     <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/settings.css">
   </head>
@@ -71,6 +72,22 @@
             <option value="ru">Русский</option>
           </select>
         </label>
+
+        <fieldset class="settings-fieldset theme-options">
+          <legend data-i18n="Theme">Theme</legend>
+          <label class="settings-choice">
+            <input type="radio" name="themePreference" value="system">
+            <span data-i18n="System">System</span>
+          </label>
+          <label class="settings-choice">
+            <input type="radio" name="themePreference" value="light">
+            <span data-i18n="Light">Light</span>
+          </label>
+          <label class="settings-choice">
+            <input type="radio" name="themePreference" value="dark">
+            <span data-i18n="Dark">Dark</span>
+          </label>
+        </fieldset>
 
         <fieldset class="settings-fieldset text-size-options">
           <legend data-i18n="Note text size">Note text size</legend>
@@ -184,6 +201,7 @@
 
     <script src="/translations.js"></script>
     <script src="/i18n.js"></script>
+    <script src="/theme.js"></script>
     <script src="/settings.js"></script>
     <script src="/sync-settings.js"></script>
     <script src="/about.js"></script>
