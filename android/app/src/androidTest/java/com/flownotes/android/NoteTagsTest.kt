@@ -5,10 +5,12 @@ import com.flownotes.android.ui.TagToken
 import com.flownotes.android.ui.activeTagToken
 import com.flownotes.android.ui.collectTags
 import com.flownotes.android.ui.insertTag
+import com.flownotes.android.ui.noteLinks
 import com.flownotes.android.ui.noteTags
 import com.flownotes.android.ui.tagSuggestions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -24,6 +26,14 @@ class NoteTagsTest {
     @Test fun ignoresTrailingPunctuationAndTooLongTags() {
         val tags = noteTags("#tag, #tag- #tag_foo ${"#".plus("x".repeat(65))}")
         assertEquals(listOf("#tag", "#tag", "#tag_foo"), tags.map { "#${it.label}" })
+    }
+
+    @Test fun aTagAfterAUrlDoesNotOverlapTheLink() {
+        val text = "https://mvd.gov.by/m/ru/private/home/messages #gai"
+        val link = noteLinks(text).single()
+        val tag = noteTags(text).single()
+        assertTrue(tag.start >= link.end)
+        assertEquals("#gai", text.substring(tag.start, tag.end))
     }
 
     @Test fun countsOneTagPerNoteCaseInsensitively() {
