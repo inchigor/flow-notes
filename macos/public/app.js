@@ -842,8 +842,7 @@ function appendNoteTag(element, tag, onTag) {
 
 function appendNoteText(element, value, { onTag = null } = {}) {
   const links = findNoteLinks(value);
-  const tags = (globalThis.flowTags?.findTags(value) || []).filter((tag) =>
-    links.every((link) => tag.end <= link.start || tag.start >= link.end));
+  const tags = globalThis.flowTags?.findTags(value) || [];
   const ranges = [
     ...links.map((link) => ({ ...link, type: "link" })),
     ...tags.map((tag) => ({ ...tag, type: "tag" })),

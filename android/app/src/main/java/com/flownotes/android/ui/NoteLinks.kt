@@ -66,12 +66,7 @@ internal fun NoteText(
     onLongPress: () -> Unit,
 ) {
     val links = remember(text) { noteLinks(text) }
-    val tags = remember(text) {
-        val webLinks = noteLinks(text)
-        noteTags(text).filter { tag ->
-            webLinks.none { link -> tag.end <= link.start || tag.start >= link.end }
-        }
-    }
+    val tags = remember(text) { noteTags(text) }
     if (links.isEmpty() && tags.isEmpty()) {
         Text(text, style = MaterialTheme.typography.bodyLarge)
         return
