@@ -32,4 +32,4 @@ APK появится в `app/build/outputs/apk/debug/app-debug.apk`. Локал�
 - Ручной экспорт сохраняет тот же JSON-массив, что и Flow Notes для macOS 1.1.0. Импорт принимает этот массив и заметки из автоматической копии macOS версии 1. Существующие ID пропускаются, просроченные напоминания из импортируемых файлов не ставятся в очередь.
 - Заметки хранятся в SQLite через Room. Синхронизация выключена по умолчанию. При подключении Google Drive приложение отправляет только зашифрованные изменения. Телеметрии нет. База и черновики исключены из системного облачного копирования и переноса. Экспорт создаёт читаемый JSON в выбранном пользователем месте.
 
-[Светлая тема](screenshots/timeline-light-ru.png) · [Тёмная тема](screenshots/timeline-dark-en.png) · [Quick Capture](screenshots/quick-capture.png)
+[Светлая тема](screenshots/timeline-light-en.png) · [Тёмная тема](screenshots/timeline-dark-en.png) · [Quick Capture](screenshots/quick-capture.png)
