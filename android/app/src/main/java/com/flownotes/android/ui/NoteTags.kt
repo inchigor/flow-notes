@@ -18,7 +18,7 @@ internal fun noteTags(text: String): List<NoteTag> {
         val label = match.groups[2]?.value ?: return@mapNotNull null
         val range = match.groups[2]?.range ?: return@mapNotNull null
         if (label.length > MAX_TAG_LENGTH) return@mapNotNull null
-        NoteTag(range.first, range.last + 1, label, label.lowercase(Locale.ROOT))
+        NoteTag(range.first - 1, range.last + 1, label, label.lowercase(Locale.ROOT))
     }.toList()
 }
 

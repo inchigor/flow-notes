@@ -292,6 +292,7 @@ test("hashtags render as tags but URLs and C# stay text", async () => {
   const body = find(harness.elements.get("#timeline"), "note-text");
   const tags = body.children.filter((child) => child.className === "note-tag");
   assert.deepEqual(tags.map((tag) => tag.textContent), ["#Идея", "#Work"]);
+  assert.equal(body.children.map((child) => child.textContent).join(""), "#Идея and #Work C# https://example.org/#fragment");
   tags[0].listeners.click({ preventDefault() {}, stopPropagation() {} });
   assert.equal(harness.elements.get("#searchInput").value, "");
   assert.equal(harness.evaluate("currentView"), "tags");

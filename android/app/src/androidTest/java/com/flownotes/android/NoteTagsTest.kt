@@ -17,6 +17,7 @@ class NoteTagsTest {
     @Test fun findsCyrillicAndLatinTagsButNotUrlsOrCSharp() {
         val text = "#Идея and #Work C# https://example.org/#fragment (#тег_2)"
         assertEquals(listOf("Идея", "Work", "тег_2"), noteTags(text).map { it.label })
+        assertEquals(listOf("#Идея", "#Work", "#тег_2"), noteTags(text).map { text.substring(it.start, it.end) })
         assertEquals(listOf("идея", "work", "тег_2"), noteTags(text).map { it.key })
     }
 

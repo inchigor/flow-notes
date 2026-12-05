@@ -13,10 +13,10 @@
     for (const match of text.matchAll(TAG_PATTERN)) {
       const label = match[2];
       if (label.length > MAX_TAG_LENGTH) continue;
-      const start = match.index + match[1].length + 1;
+      const start = match.index + match[1].length;
       tags.push({
         start,
-        end: start + label.length,
+        end: start + label.length + 1,
         label,
         key: normalize(label),
       });

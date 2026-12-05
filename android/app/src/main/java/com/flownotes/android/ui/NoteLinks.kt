@@ -91,8 +91,8 @@ internal fun NoteText(
             for (tag in tags) {
                 addStyle(
                     SpanStyle(
-                        color = colors.onPrimaryContainer,
-                        background = colors.primaryContainer,
+                        color = colors.primary,
+                        background = colors.primary.copy(alpha = 0.12f),
                         fontWeight = FontWeight.SemiBold,
                     ),
                     tag.start,
