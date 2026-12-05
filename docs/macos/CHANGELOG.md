@@ -1,6 +1,6 @@
 # macOS changelog
 
-## Unreleased
+## 2.2.0 - 2026-12-05
 
 - Added Light, Dark, and System themes. The system theme follows macOS without a restart.
 - Added hashtags in note text, clickable tag filters, and tag autocomplete in the composer and Quick Capture.
