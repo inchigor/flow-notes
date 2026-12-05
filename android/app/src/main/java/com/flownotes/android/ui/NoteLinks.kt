@@ -92,7 +92,7 @@ internal fun NoteText(
                 addStyle(
                     SpanStyle(
                         color = colors.primary,
-                        background = colors.primary.copy(alpha = 0.12f),
+                        background = colors.primaryContainer,
                         fontWeight = FontWeight.SemiBold,
                     ),
                     tag.start,
