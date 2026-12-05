@@ -101,6 +101,38 @@ body {
   color: var(--muted);
 }
 
+.capture-tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  margin: 0;
+}
+
+.capture-tag-suggestions .tag-suggestion {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.capture-tag-suggestions .tag-count {
+  margin-left: 4px;
+  color: var(--muted-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.capture-tag-suggestions .tag-suggestion:hover,
+.capture-tag-suggestions .tag-suggestion.active {
+  border-color: rgba(176, 233, 210, 0.4);
+  background: var(--accent-soft);
+}
+
 .capture-footer {
   display: flex;
   align-items: center;

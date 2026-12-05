@@ -11,6 +11,7 @@ const streamDate = document.querySelector("#streamDate");
 const favoritesCount = document.querySelector("#favoritesCount");
 const saveNoteButton = document.querySelector("#saveNote");
 const composerWordCount = document.querySelector("#composerWordCount");
+const tagSuggestions = document.querySelector("#tagSuggestions");
 
 const selectionActions = document.querySelector("#selectionActions");
 const selectAllNotes = document.querySelector("#selectAllNotes");
@@ -123,6 +124,117 @@ function autoGrowInput() {
   composerWordCount.textContent = flowLocale.count(count, "word");
 }
 
+const tagSuggestionState = {
+  token: null,
+  items: [],
+  active: -1,
+};
+
+function hideTagSuggestions() {
+  tagSuggestions.hidden = true;
+  tagSuggestions.replaceChildren();
+  tagSuggestionState.token = null;
+  tagSuggestionState.items = [];
+  tagSuggestionState.active = -1;
+}
+
+function setActiveTagSuggestion(index) {
+  if (!tagSuggestionState.items.length) return;
+  tagSuggestionState.active = index < 0
+    ? tagSuggestionState.items.length - 1
+    : index % tagSuggestionState.items.length;
+  [...tagSuggestions.children].forEach((item, itemIndex) => {
+    item.classList.toggle("active", itemIndex === tagSuggestionState.active);
+    item.setAttribute("aria-selected", String(itemIndex === tagSuggestionState.active));
+  });
+}
+
+function applyTagSuggestion(index = tagSuggestionState.active) {
+  if (index < 0) return false;
+  const tag = tagSuggestionState.items[index];
+  if (!tag || !tagSuggestionState.token) return false;
+  const next = globalThis.flowTags.insert(noteInput.value, tagSuggestionState.token, tag.label);
+  noteInput.value = next.text;
+  noteInput.setSelectionRange(next.caret, next.caret);
+  autoGrowInput();
+  saveDraft();
+  hideTagSuggestions();
+  noteInput.focus();
+  return true;
+}
+
+function updateTagSuggestions() {
+  if (!globalThis.flowTags || document.activeElement !== noteInput) {
+    hideTagSuggestions();
+    return;
+  }
+
+  const result = globalThis.flowTags.suggestions(
+    noteInput.value,
+    noteInput.selectionStart ?? noteInput.value.length,
+    globalThis.flowTags.collectTags(notes),
+  );
+
+  if (!result.token || !result.items.length) {
+    hideTagSuggestions();
+    return;
+  }
+
+  tagSuggestionState.token = result.token;
+  tagSuggestionState.items = result.items;
+  tagSuggestionState.active = -1;
+  tagSuggestions.replaceChildren();
+
+  result.items.forEach((tag, index) => {
+    const button = createButton(`#${tag.label}`, "tag-suggestion", `#${tag.label}`);
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", "false");
+    const count = document.createElement("span");
+    count.className = "tag-count";
+    count.textContent = String(tag.count);
+    button.append(count);
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      applyTagSuggestion(index);
+    });
+    tagSuggestions.append(button);
+  });
+
+  tagSuggestions.hidden = false;
+}
+
+function handleTagSuggestionKeydown(event) {
+  if (tagSuggestions.hidden) return false;
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    setActiveTagSuggestion(tagSuggestionState.active + 1);
+    return true;
+  }
+  if (event.key === "ArrowUp") {
+    event.preventDefault();
+    setActiveTagSuggestion(tagSuggestionState.active - 1);
+    return true;
+  }
+  if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
+    if (tagSuggestionState.active < 0) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    return applyTagSuggestion();
+  }
+  if (event.key === "Tab") {
+    event.preventDefault();
+    event.stopPropagation();
+    return applyTagSuggestion(tagSuggestionState.active < 0 ? 0 : tagSuggestionState.active);
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    hideTagSuggestions();
+    return true;
+  }
+  return false;
+}
+
 function getDraft() {
   return localStorage.getItem(draftKey) || "";
 }
@@ -143,6 +255,16 @@ function getVisibleNotes() {
     const matchesFavorite = currentView !== "favorites" || note.favorite;
     return matchesSearch && matchesFavorite;
   });
+}
+
+function filterByTag(tag) {
+  if (!tag) return;
+  clearSelection();
+  hideTagSuggestions();
+  searchInput.value = `#${tag.label}`;
+  renderNotes({ scrollMode: "if-bottom" });
+  searchInput.focus();
+  searchInput.select();
 }
 
 function setComposerDraft({ restoreDraft = true } = {}) {
@@ -502,10 +624,10 @@ function createNoteBody(note) {
   return body;
 }
 
-function appendNoteText(element, value) {
+function findNoteLinks(value) {
   const addresses = /https?:\/\/[^\s<>"“”«»\p{Cc}]+/giu;
   const brackets = { ")": "(", "]": "[", "}": "{" };
-  let offset = 0;
+  const links = [];
 
   for (const match of value.matchAll(addresses)) {
     if (match.index > 0 && /[\p{L}\p{N}_+.-]/u.test(value[match.index - 1])) continue;
@@ -527,36 +649,87 @@ function appendNoteText(element, value) {
     }
     if (!["http:", "https:"].includes(url.protocol) || !url.hostname) continue;
 
-    element.append(document.createTextNode(value.slice(offset, match.index)));
-    // Keep navigation out of the WebView, including its native link menu.
-    const link = document.createElement("span");
-    link.className = "note-link";
-    link.setAttribute("role", "link");
-    link.tabIndex = selectedIds ? -1 : 0;
-    link.textContent = address;
-    const open = () => invokeTauri("open_note_url", { url: url.href }).catch(console.error);
-    link.addEventListener("click", () => {
-      if (window.getSelection()?.isCollapsed !== false) open();
+    links.push({
+      start: match.index,
+      end: match.index + address.length,
+      text: address,
+      url: url.href,
     });
-    link.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !selectedIds && !event.metaKey && !event.shiftKey) {
-        event.preventDefault();
-        open();
-      }
-    });
-    link.addEventListener("dblclick", (event) => event.stopPropagation());
-    element.append(link);
-    offset = match.index + address.length;
+  }
+
+  return links;
+}
+
+function appendNoteLink(element, link) {
+  // Keep navigation out of the WebView, including its native link menu.
+  const node = document.createElement("span");
+  node.className = "note-link";
+  node.setAttribute("role", "link");
+  node.tabIndex = selectedIds ? -1 : 0;
+  node.textContent = link.text;
+  const open = () => invokeTauri("open_note_url", { url: link.url }).catch(console.error);
+  node.addEventListener("click", () => {
+    if (selectedIds) return;
+    if (window.getSelection()?.isCollapsed !== false) open();
+  });
+  node.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !selectedIds && !event.metaKey && !event.shiftKey) {
+      event.preventDefault();
+      open();
+    }
+  });
+  node.addEventListener("dblclick", (event) => event.stopPropagation());
+  element.append(node);
+}
+
+function appendNoteTag(element, tag, onTag) {
+  const node = document.createElement("span");
+  node.className = "note-tag";
+  node.setAttribute("role", "link");
+  node.tabIndex = selectedIds ? -1 : 0;
+  node.textContent = `#${tag.label}`;
+  node.addEventListener("click", (event) => {
+    if (selectedIds) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onTag?.(tag);
+  });
+  node.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !selectedIds) {
+      event.preventDefault();
+      event.stopPropagation();
+      onTag?.(tag);
+    }
+  });
+  node.addEventListener("dblclick", (event) => event.stopPropagation());
+  element.append(node);
+}
+
+function appendNoteText(element, value, { onTag = null } = {}) {
+  const links = findNoteLinks(value);
+  const tags = (globalThis.flowTags?.findTags(value) || []).filter((tag) =>
+    links.every((link) => tag.end <= link.start || tag.start >= link.end));
+  const ranges = [
+    ...links.map((link) => ({ ...link, type: "link" })),
+    ...tags.map((tag) => ({ ...tag, type: "tag" })),
+  ].sort((left, right) => left.start - right.start);
+  let offset = 0;
+
+  for (const range of ranges) {
+    if (range.start < offset) continue;
+    if (range.start > offset) element.append(document.createTextNode(value.slice(offset, range.start)));
+    if (range.type === "link") appendNoteLink(element, range);
+    else appendNoteTag(element, range, onTag);
+    offset = range.end;
   }
 
   element.append(document.createTextNode(value.slice(offset)));
 }
-
 function createNoteText(note) {
   if (inlineEditingId !== note.id) {
     const text = document.createElement("p");
     text.className = "note-text";
-    appendNoteText(text, note.text);
+    appendNoteText(text, note.text, { onTag: filterByTag });
     text.addEventListener("dblclick", () => { if (!selectedIds) startInlineEdit(note); });
     return text;
   }
@@ -773,6 +946,7 @@ async function saveNote(event) {
   upsertNote(created);
   clearDraft();
   setComposerDraft({ restoreDraft: false });
+  hideTagSuggestions();
   renderNotes({ scrollMode: "always", smooth: true });
   requestAnimationFrame(() => focusComposer());
 }
@@ -957,9 +1131,12 @@ navButtons.forEach((button) => {
 noteInput.addEventListener("input", () => {
   autoGrowInput();
   saveDraft();
+  updateTagSuggestions();
 });
 
 noteInput.addEventListener("keydown", (event) => {
+  if (handleTagSuggestionKeydown(event)) return;
+
   const shouldSave =
     event.key === "Enter" && (event.metaKey || event.ctrlKey || !event.shiftKey);
 
@@ -967,6 +1144,11 @@ noteInput.addEventListener("keydown", (event) => {
     event.preventDefault();
     noteForm.requestSubmit();
   }
+});
+
+noteInput.addEventListener("click", updateTagSuggestions);
+document.addEventListener("selectionchange", () => {
+  if (document.activeElement === noteInput) updateTagSuggestions();
 });
 
 document.addEventListener("keydown", (event) => {

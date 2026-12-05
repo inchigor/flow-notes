@@ -38,6 +38,7 @@ class Element {
   showModal() { this.open = true; }
   closest() { return null; }
   setSelectionRange() {}
+  select() {}
   scrollTo() {}
   requestSubmit() { return this.listeners.submit({ preventDefault() {} }); }
 }
@@ -62,6 +63,7 @@ async function load(name) {
     createElementNS() { return new Element(); },
     documentElement: new Element(),
     body: new Element(),
+    activeElement: null,
     addEventListener(name, listener) { documentListeners[name] = listener; },
   };
   const window = { addEventListener() {}, getSelection: () => ({ isCollapsed: selectionCollapsed }), __TAURI__: {
@@ -92,7 +94,7 @@ async function load(name) {
     localStorage: { getItem: () => "", setItem() {}, removeItem() {} },
     requestAnimationFrame: (callback) => callback(),
   });
-  for (const script of ["translations", "i18n", name]) {
+  for (const script of ["translations", "i18n", "tags", name]) {
     const source = path.join(__dirname, "..", "public", `${script}.js`);
     vm.runInContext(fs.readFileSync(source, "utf8"), context, { filename: source });
   }
@@ -103,6 +105,7 @@ async function load(name) {
     documentListeners,
     rejectSave() { rejectSave = true; },
     setSelectionCollapsed(value) { selectionCollapsed = value; },
+    setActiveElement(element) { document.activeElement = element; },
     async reloadImportedNotes(notes) {
       importedNotes = notes;
       await eventListeners["notes-reloaded"]({});
@@ -269,6 +272,53 @@ test("note links render safely, open through the bridge, and keep editing and se
   assert.equal(find(timeline, "inline-editor").value, text);
 });
 
+test("hashtags render as tags but URLs and C# stay text", async () => {
+  const harness = await load("app");
+  harness.renderNotes([{
+    id: "tags",
+    text: "#Идея and #Work C# https://example.org/#fragment",
+    created_at: "2026-12-01T10:00:00Z",
+  }]);
+  const find = (element, klass) => element.className === klass ? element :
+    element.children?.map((child) => find(child, klass)).find(Boolean);
+  const body = find(harness.elements.get("#timeline"), "note-text");
+  const tags = body.children.filter((child) => child.className === "note-tag");
+  assert.deepEqual(tags.map((tag) => tag.textContent), ["#Идея", "#Work"]);
+  tags[0].listeners.click({ preventDefault() {}, stopPropagation() {} });
+  assert.equal(harness.elements.get("#searchInput").value, "#Идея");
+});
+
+test("tag autocomplete accepts with Tab and does not break Enter saving", async () => {
+  const harness = await load("app");
+  await harness.reloadImportedNotes([{
+    id: "tagged", text: "#Work note", created_at: "2026-12-01T10:00:00Z",
+  }]);
+  const input = harness.elements.get("#noteInput");
+  const suggestions = harness.elements.get("#tagSuggestions");
+  harness.setActiveElement(input);
+  input.value = "#";
+  input.listeners.input();
+  assert.equal(suggestions.hidden, false);
+  assert.equal(suggestions.children[0].textContent, "#Work");
+  const before = harness.calls.filter(({ command }) => command === "create_note").length;
+  input.listeners.keydown({
+    key: "Tab", shiftKey: false, metaKey: false, ctrlKey: false,
+    preventDefault() {}, stopPropagation() {},
+  });
+  assert.equal(input.value, "#Work ");
+  assert.equal(suggestions.hidden, true);
+  assert.equal(harness.calls.filter(({ command }) => command === "create_note").length, before);
+
+  input.value = "#";
+  input.listeners.input();
+  assert.equal(suggestions.hidden, false);
+  input.listeners.keydown({
+    key: "Enter", shiftKey: false, metaKey: false, ctrlKey: false,
+    preventDefault() {}, stopPropagation() {},
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(harness.calls.filter(({ command }) => command === "create_note").length, before + 1);
+});
 test("reloading imported notes renders HTTP links", async () => {
   const harness = await load("app");
   await harness.reloadImportedNotes([{

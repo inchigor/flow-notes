@@ -61,35 +61,62 @@ internal fun NoteText(
     text: String,
     linksEnabled: Boolean,
     onOpenLink: (Uri) -> Unit,
+    onOpenTag: (NoteTag) -> Unit,
     onLongPress: () -> Unit,
 ) {
     val links = remember(text) { noteLinks(text) }
-    if (links.isEmpty()) {
+    val tags = remember(text) {
+        val webLinks = noteLinks(text)
+        noteTags(text).filter { tag ->
+            webLinks.none { link -> tag.end <= link.start || tag.start >= link.end }
+        }
+    }
+    if (links.isEmpty() && tags.isEmpty()) {
         Text(text, style = MaterialTheme.typography.bodyLarge)
         return
     }
 
-    val linkColor = MaterialTheme.colorScheme.primary
-    val styled = remember(text, links, linkColor) {
+    val colors = MaterialTheme.colorScheme
+    val styled = remember(text, links, tags, colors.primary, colors.primaryContainer) {
         buildAnnotatedString {
             append(text)
             for (link in links) {
-                addStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline), link.start, link.end)
+                addStyle(
+                    SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline),
+                    link.start,
+                    link.end,
+                )
+            }
+            for (tag in tags) {
+                addStyle(
+                    SpanStyle(color = colors.onPrimaryContainer, background = colors.primaryContainer),
+                    tag.start,
+                    tag.end,
+                )
             }
         }
     }
     val openLink by rememberUpdatedState(onOpenLink)
+    val openTag by rememberUpdatedState(onOpenTag)
     val longPress by rememberUpdatedState(onLongPress)
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     val actions = if (linksEnabled) {
         Modifier.semantics {
-            customActions = links.map { link ->
-                CustomAccessibilityAction(text.substring(link.start, link.end)) {
-                    openLink(link.uri)
-                    true
+            customActions = buildList {
+                for (link in links) {
+                    add(CustomAccessibilityAction(text.substring(link.start, link.end)) {
+                        openLink(link.uri)
+                        true
+                    })
+                }
+                for (tag in tags) {
+                    add(CustomAccessibilityAction(text.substring(tag.start, tag.end)) {
+                        openTag(tag)
+                        true
+                    })
                 }
             }
-        }.pointerInput(links) {
+        }.pointerInput(links, tags) {
             // This gesture owns both tap and long-press when the press starts in linked text.
             detectTapGestures(
                 onLongPress = { longPress() },
@@ -100,12 +127,21 @@ internal fun NoteText(
                         return@detectTapGestures
                     }
                     val offset = result.getOffsetForPosition(position)
-                    val hit = links.firstOrNull { link ->
+                    val link = links.firstOrNull { link ->
                         (offset - 1..offset).any { index ->
                             index in link.start until link.end && result.getBoundingBox(index).contains(position)
                         }
                     }
-                    if (hit != null) openLink(hit.uri)
+                    if (link != null) {
+                        openLink(link.uri)
+                        return@detectTapGestures
+                    }
+                    val tag = tags.firstOrNull { tag ->
+                        (offset - 1..offset).any { index ->
+                            index in tag.start until tag.end && result.getBoundingBox(index).contains(position)
+                        }
+                    }
+                    if (tag != null) openTag(tag)
                 },
             )
         }

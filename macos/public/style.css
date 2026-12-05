@@ -291,6 +291,20 @@ body {
   text-underline-offset: 0.14em;
 }
 
+.note-tag {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: 0 3px;
+  cursor: pointer;
+}
+
+.note-tag:hover,
+.note-tag:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
+
 .note-body {
   min-width: 0;
 }
@@ -514,6 +528,38 @@ body {
   padding: 22px 38px 28px;
   border-top: 1px solid var(--line-soft);
   background: var(--composer-bg);
+}
+
+.tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: min(770px, 100%);
+  margin: 0 auto 7px;
+}
+
+.tag-suggestion {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 8px;
+  background: var(--panel);
+  color: var(--accent-strong);
+  font-size: 11px;
+}
+
+.tag-suggestion:hover,
+.tag-suggestion.active {
+  border-color: var(--control-border-strong);
+  background: var(--accent-soft);
+}
+
+.tag-suggestion .tag-count {
+  margin-left: 4px;
+  color: var(--muted-soft);
+  font-variant-numeric: tabular-nums;
 }
 
 .composer {

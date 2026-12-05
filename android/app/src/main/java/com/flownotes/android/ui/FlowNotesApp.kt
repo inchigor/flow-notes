@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -93,7 +95,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -237,6 +241,7 @@ private fun Timeline(
     val selectedIds = remember(selection) { selection.orEmpty().toSet() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val tagCounts = remember(notes) { collectTags(notes.map { it.text }) }
 
     val items = remember(notes, favorites, query, zone) {
         buildList<TimelineItem> {
@@ -392,6 +397,11 @@ private fun Timeline(
                                     selection = arrayListOf(row.value.id)
                                 },
                                 onIntentError = { message(context.getString(R.string.external_app_error)) },
+                                onOpenTag = { tag ->
+                                    searching = true
+                                    favorites = false
+                                    query = "#${tag.label}"
+                                },
                                 onFavorite = {
                                     scope.launch { perform(context, message) { model.favorite(row.value) } }
                                 },
@@ -419,6 +429,7 @@ private fun Timeline(
                 text = draft.text,
                 onText = { model.setDraft(DraftSlot.TIMELINE, it) },
                 saving = saving || savingImage,
+                tagCounts = tagCounts,
                 onCamera = onCamera,
                 onGallery = onGallery,
                 onSubmit = {
@@ -483,7 +494,7 @@ private fun Timeline(
     }
 
     notes.firstOrNull { it.id == editing }?.let { note ->
-        EditDialog(note, onClose = { editing = null }) { text ->
+        EditDialog(note, tagCounts, onClose = { editing = null }) { text ->
             scope.launch {
                 perform(context, message) {
                     model.edit(note, text)
@@ -554,6 +565,22 @@ private fun FeedChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
+private fun TagSuggestionRow(items: List<TagCount>, onPick: (TagCount) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items.forEach { tag ->
+            AssistChip(
+                onClick = { onPick(tag) },
+                label = { Text("#${tag.label}", style = MaterialTheme.typography.labelMedium) },
+                shape = RoundedCornerShape(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun EmptyState(title: String, hint: String?) {
     Column(
         Modifier.fillMaxSize().padding(28.dp),
@@ -601,6 +628,7 @@ private fun MessageBubble(
     onToggleSelection: () -> Unit,
     onStartSelection: () -> Unit,
     onIntentError: () -> Unit,
+    onOpenTag: (NoteTag) -> Unit,
     onFavorite: () -> Unit,
     onEdit: () -> Unit,
     onRemind: () -> Unit,
@@ -654,6 +682,7 @@ private fun MessageBubble(
                     text = note.text,
                     linksEnabled = !selecting,
                     onOpenLink = { uri -> launchNoteIntent(context, browserIntent(uri), onIntentError) },
+                    onOpenTag = onOpenTag,
                     onLongPress = openMenu,
                 )
                 Row(
@@ -730,46 +759,77 @@ private fun launchNoteIntent(context: Context, intent: android.content.Intent, o
 
 @Composable
 private fun Composer(
-    text: String, onText: (String) -> Unit, saving: Boolean,
-    onCamera: () -> Unit, onGallery: () -> Unit, onSubmit: () -> Unit,
+    text: String,
+    onText: (String) -> Unit,
+    saving: Boolean,
+    tagCounts: List<TagCount>,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    onSubmit: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(23.dp)
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(text, TextRange(text.length)))
+    }
+    LaunchedEffect(text) {
+        if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
+    }
+    val (tagToken, tagItems) = remember(field.text, field.selection.start, tagCounts) {
+        tagSuggestions(field.text, field.selection.start, tagCounts)
+    }
     HorizontalDivider(color = colors.outlineVariant)
-    Row(
+    Column(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
-            .background(colors.surface, shape).border(1.dp, colors.outlineVariant, shape)
-            .padding(end = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(colors.surface, shape).border(1.dp, colors.outlineVariant, shape),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        TextField(
-            value = text,
-            onValueChange = { if (!saving) onText(it) },
-            modifier = Modifier.weight(1f).clip(shape),
-            placeholder = { Text(stringResource(R.string.write_note)) },
-            maxLines = 5,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                disabledContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-            ),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        )
-        PhotoActions(onCamera, onGallery, enabled = !saving)
-        FilledIconButton(
-            onClick = onSubmit,
-            enabled = text.isNotBlank() && !saving,
-            modifier = Modifier.size(48.dp),
-            shape = CircleShape,
+        if (!saving && tagItems.isNotEmpty()) {
+            TagSuggestionRow(tagItems) { tag ->
+                tagToken?.let { token ->
+                    val (next, caret) = insertTag(field.text, token, tag.label)
+                    field = TextFieldValue(next, TextRange(caret))
+                    onText(next)
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.save_note), Modifier.size(19.dp))
+            TextField(
+                value = field,
+                onValueChange = {
+                    if (!saving) {
+                        field = it
+                        onText(it.text)
+                    }
+                },
+                modifier = Modifier.weight(1f).clip(shape),
+                placeholder = { Text(stringResource(R.string.write_note)) },
+                maxLines = 5,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+            PhotoActions(onCamera, onGallery, enabled = !saving)
+            FilledIconButton(
+                onClick = onSubmit,
+                enabled = field.text.isNotBlank() && !saving,
+                modifier = Modifier.size(48.dp),
+                shape = CircleShape,
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.save_note), Modifier.size(19.dp))
+            }
         }
     }
 }
-
 @Composable
 internal fun PageHeader(title: String, onBack: () -> Unit) {
     Row(
@@ -790,20 +850,47 @@ private fun DraftCapture(
     onCamera: () -> Unit, onGallery: () -> Unit, savingImage: Boolean,
 ) {
     val draft by model.draft(DraftSlot.CAPTURE).collectAsStateWithLifecycle()
+    val feed by model.feed.collectAsStateWithLifecycle()
+    val tagCounts = remember(feed) {
+        collectTags((feed as? Feed.Ready)?.notes.orEmpty().map { it.text })
+    }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var saving by remember { mutableStateOf(false) }
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length)))
+    }
+    LaunchedEffect(draft.text) {
+        if (field.text != draft.text) field = TextFieldValue(draft.text, TextRange(draft.text.length))
+    }
+    val (tagToken, tagItems) = remember(field.text, field.selection.start, tagCounts) {
+        tagSuggestions(field.text, field.selection.start, tagCounts)
+    }
     Column(Modifier.fillMaxSize()) {
         PageHeader(stringResource(R.string.new_note), onClose)
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (!saving && !savingImage && tagItems.isNotEmpty()) {
+                TagSuggestionRow(tagItems) { tag ->
+                    tagToken?.let { token ->
+                        val (next, caret) = insertTag(field.text, token, tag.label)
+                        field = TextFieldValue(next, TextRange(caret))
+                        model.setDraft(DraftSlot.CAPTURE, next)
+                    }
+                }
+            }
             OutlinedTextField(
-                value = draft.text,
-                onValueChange = { model.setDraft(DraftSlot.CAPTURE, it) },
+                value = field,
+                onValueChange = {
+                    if (!saving && !savingImage) {
+                        field = it
+                        model.setDraft(DraftSlot.CAPTURE, it.text)
+                    }
+                },
                 enabled = !saving && !savingImage,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 placeholder = { Text(stringResource(R.string.write_note)) },
@@ -843,24 +930,45 @@ private fun DraftCapture(
 }
 
 @Composable
-private fun EditDialog(note: Note, onClose: () -> Unit, onSave: (String) -> Unit) {
-    var text by rememberSaveable(note.id) { mutableStateOf(note.text) }
+private fun EditDialog(
+    note: Note,
+    tagCounts: List<TagCount>,
+    onClose: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var field by rememberSaveable(note.id, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(note.text, TextRange(note.text.length)))
+    }
+    val (tagToken, tagItems) = remember(field.text, field.selection.start, tagCounts) {
+        tagSuggestions(field.text, field.selection.start, tagCounts)
+    }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.edit_note)) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                minLines = 3,
-                maxLines = 7,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (tagItems.isNotEmpty()) {
+                    TagSuggestionRow(tagItems) { tag ->
+                        tagToken?.let { token ->
+                            val (next, caret) = insertTag(field.text, token, tag.label)
+                            field = TextFieldValue(next, TextRange(caret))
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = field,
+                    onValueChange = { field = it },
+                    minLines = 3,
+                    maxLines = 7,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+            }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text) }, enabled = (text.isNotBlank() || note.image != null) && text.trim() != note.text) {
-                Text(stringResource(R.string.save))
-            }
+            TextButton(
+                onClick = { onSave(field.text) },
+                enabled = (field.text.isNotBlank() || note.image != null) && field.text.trim() != note.text,
+            ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
     )

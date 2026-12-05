@@ -4,14 +4,129 @@ const captureHeader = document.querySelector("#captureHeader");
 const dismissCaptureButton = document.querySelector("#dismissCapture");
 const captureWordCount = document.querySelector("#captureWordCount");
 const saveCaptureButton = document.querySelector("#saveCapture");
+const captureTagSuggestions = document.querySelector("#captureTagSuggestions");
 
 let isSaving = false;
+let knownTags = [];
+const tagState = { token: null, items: [], active: -1 };
 
 function updateCaptureControls() {
   const text = captureInput.value.trim();
   const count = text ? text.split(/\s+/u).length : 0;
   captureWordCount.textContent = flowLocale.count(count, "word");
   saveCaptureButton.disabled = isSaving || !text;
+}
+
+function hideCaptureTagSuggestions() {
+  captureTagSuggestions.hidden = true;
+  captureTagSuggestions.replaceChildren();
+  tagState.token = null;
+  tagState.items = [];
+  tagState.active = -1;
+}
+
+function setActiveCaptureTag(index) {
+  if (!tagState.items.length) return;
+  tagState.active = index < 0 ? tagState.items.length - 1 : index % tagState.items.length;
+  [...captureTagSuggestions.children].forEach((item, itemIndex) => {
+    item.classList.toggle("active", itemIndex === tagState.active);
+    item.setAttribute("aria-selected", String(itemIndex === tagState.active));
+  });
+}
+
+function applyCaptureTag(index = tagState.active) {
+  if (index < 0) return false;
+  const tag = tagState.items[index];
+  if (!tag || !tagState.token) return false;
+  const next = globalThis.flowTags.insert(captureInput.value, tagState.token, tag.label);
+  captureInput.value = next.text;
+  captureInput.setSelectionRange(next.caret, next.caret);
+  updateCaptureControls();
+  hideCaptureTagSuggestions();
+  captureInput.focus();
+  return true;
+}
+
+function updateCaptureTagSuggestions() {
+  if (!globalThis.flowTags || document.activeElement !== captureInput) {
+    hideCaptureTagSuggestions();
+    return;
+  }
+
+  const result = globalThis.flowTags.suggestions(
+    captureInput.value,
+    captureInput.selectionStart ?? captureInput.value.length,
+    knownTags,
+  );
+  if (!result.token || !result.items.length) {
+    hideCaptureTagSuggestions();
+    return;
+  }
+
+  tagState.token = result.token;
+  tagState.items = result.items;
+  tagState.active = -1;
+  captureTagSuggestions.replaceChildren();
+  result.items.forEach((tag, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tag-suggestion";
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", "false");
+    button.textContent = `#${tag.label}`;
+    const count = document.createElement("span");
+    count.className = "tag-count";
+    count.textContent = String(tag.count);
+    button.append(count);
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      applyCaptureTag(index);
+    });
+    captureTagSuggestions.append(button);
+  });
+  captureTagSuggestions.hidden = false;
+}
+
+function handleCaptureTagKeydown(event) {
+  if (captureTagSuggestions.hidden) return false;
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    setActiveCaptureTag(tagState.active + 1);
+    return true;
+  }
+  if (event.key === "ArrowUp") {
+    event.preventDefault();
+    setActiveCaptureTag(tagState.active - 1);
+    return true;
+  }
+  if (event.key === "Enter" && !event.shiftKey) {
+    if (tagState.active < 0) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    return applyCaptureTag();
+  }
+  if (event.key === "Tab") {
+    event.preventDefault();
+    event.stopPropagation();
+    return applyCaptureTag(tagState.active < 0 ? 0 : tagState.active);
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    hideCaptureTagSuggestions();
+    return true;
+  }
+  return false;
+}
+
+async function refreshKnownTags() {
+  if (!getTauriInvoke() || !globalThis.flowTags) return;
+  try {
+    knownTags = globalThis.flowTags.collectTags(await invokeTauri("get_notes"));
+    updateCaptureTagSuggestions();
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 function getTauriInvoke() {
@@ -102,6 +217,7 @@ async function saveCapture(event) {
 
   try {
     await invokeTauri("create_note", { text });
+    hideCaptureTagSuggestions();
     await hideCaptureWindow({ clearDraft: true });
   } catch (error) {
     console.error(error);
@@ -128,7 +244,11 @@ globalThis.flowImages?.composer({
     status.textContent = t("Could not save this image");
   },
 });
-captureInput.addEventListener("input", updateCaptureControls);
+captureInput.addEventListener("input", () => {
+  updateCaptureControls();
+  updateCaptureTagSuggestions();
+});
+captureInput.addEventListener("click", updateCaptureTagSuggestions);
 
 captureHeader.addEventListener("mousedown", (event) => {
   if (event.button !== 0 || event.target.closest("button")) {
@@ -146,6 +266,8 @@ dismissCaptureButton.addEventListener("click", () => {
 });
 
 captureInput.addEventListener("keydown", (event) => {
+  if (handleCaptureTagKeydown(event)) return;
+
   if (event.key === "Escape") {
     event.preventDefault();
     hideCaptureWindow({ clearDraft: true });
@@ -175,9 +297,11 @@ async function setupFocusListener() {
 
   await listen("quick-capture-focus", () => {
     focusCaptureInput({ clear: false });
+    refreshKnownTags();
   });
 
   focusCaptureInput({ clear: false });
+  refreshKnownTags();
 }
 
 loadNoteTextSize().catch((error) => {
