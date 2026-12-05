@@ -37,7 +37,26 @@
             <span data-i18n="Favorites">Favorites</span>
             <span id="favoritesCount" class="nav-count" aria-hidden="true">0</span>
           </button>
+          <button class="nav-button" type="button" data-view="photos">
+            <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#photo"></use></svg>
+            <span data-i18n="Photos">Photos</span>
+            <span id="photosCount" class="nav-count" aria-hidden="true">0</span>
+          </button>
+          <button class="nav-button" type="button" data-view="reminders">
+            <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#bell"></use></svg>
+            <span data-i18n="Reminders">Reminders</span>
+            <span id="remindersCount" class="nav-count" aria-hidden="true">0</span>
+          </button>
+          <button class="nav-button" type="button" data-view="tags">
+            <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#tag"></use></svg>
+            <span data-i18n="Tags">Tags</span>
+            <span id="tagsCount" class="nav-count" aria-hidden="true">0</span>
+          </button>
         </nav>
+
+        <section id="tagFilterPanel" class="tag-filter-panel" aria-label="Filter by tag" data-i18n-aria-label="Filter by tag" hidden>
+          <div id="tagFilterList" class="tag-filter-list"></div>
+        </section>
 
         <div class="sidebar-footer">
           <button id="openSettings" class="sidebar-settings-button" type="button" aria-label="Settings" data-i18n-aria-label="Settings">
@@ -58,7 +77,10 @@
             <button id="deleteSelectedNotes" type="button" data-i18n="Delete selected">Delete selected</button>
             <button id="cancelSelection" type="button" data-i18n="Cancel">Cancel</button>
           </div>
-          <time id="streamDate" class="stream-date"></time>
+          <button id="jumpToDate" class="stream-date stream-date-button" type="button" title="Jump to date" data-i18n-title="Jump to date">
+            <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#calendar"></use></svg>
+            <time id="streamDate"></time>
+          </button>
         </header>
         <section id="timeline" class="timeline" aria-live="polite"></section>
 
@@ -105,6 +127,17 @@
         <img alt="Photo" data-i18n-alt="Photo" hidden>
       </div>
     </dialog>
+    <dialog id="dateDialog" class="date-dialog" aria-labelledby="dateDialogTitle">
+      <form method="dialog">
+        <h2 id="dateDialogTitle" data-i18n="Jump to date">Jump to date</h2>
+        <input id="dateJumpInput" type="date" aria-label="Date" data-i18n-aria-label="Date">
+        <div class="selection-actions">
+          <button value="cancel" data-i18n="Cancel">Cancel</button>
+          <button id="confirmDateJump" value="go" data-i18n="Go">Go</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="/translations.js"></script>
     <script src="/i18n.js"></script>
     <script src="/theme.js"></script>

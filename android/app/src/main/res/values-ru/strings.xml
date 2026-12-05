@@ -2,6 +2,11 @@
     <string name="app_name">Flow Notes</string>
     <string name="all_notes">Все заметки</string>
     <string name="favorites">Избранное</string>
+    <string name="photos">Фото</string>
+    <string name="tags">Теги</string>
+    <string name="jump_to_date">Перейти к дате</string>
+    <string name="go">Перейти</string>
+    <string name="no_tags_yet">Тегов пока нет.</string>
     <string name="search">Поиск</string>
     <string name="search_hint">Найти заметку</string>
     <string name="settings">Настройки</string>
@@ -16,7 +21,12 @@
     <string name="empty_title">Чистая страница.</string>
     <string name="empty_hint">Запишите первую мысль.</string>
     <string name="empty_favorites">Пока нет избранных заметок</string>
+    <string name="empty_photos">Пока нет фотозаметок</string>
+    <string name="empty_reminders">Пока нет напоминаний</string>
+    <string name="empty_tag">Нет заметок с этим тегом</string>
+    <string name="empty_tags">Пока нет заметок с тегами</string>
     <string name="empty_search">Ничего не найдено</string>
+    <string name="no_notes_on_date">На этот день заметок нет.</string>
     <string name="today">Сегодня</string>
     <string name="tomorrow">Завтра</string>
     <string name="yesterday">Вчера</string>

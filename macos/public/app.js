@@ -8,7 +8,15 @@ const sidebarToggle = document.querySelector(".sidebar-toggle");
 const openSettingsButton = document.querySelector("#openSettings");
 const streamTitle = document.querySelector("#streamTitle");
 const streamDate = document.querySelector("#streamDate");
+const jumpToDateButton = document.querySelector("#jumpToDate");
+const dateDialog = document.querySelector("#dateDialog");
+const dateJumpInput = document.querySelector("#dateJumpInput");
 const favoritesCount = document.querySelector("#favoritesCount");
+const photosCount = document.querySelector("#photosCount");
+const remindersCount = document.querySelector("#remindersCount");
+const tagsCount = document.querySelector("#tagsCount");
+const tagFilterPanel = document.querySelector("#tagFilterPanel");
+const tagFilterList = document.querySelector("#tagFilterList");
 const saveNoteButton = document.querySelector("#saveNote");
 const composerWordCount = document.querySelector("#composerWordCount");
 const tagSuggestions = document.querySelector("#tagSuggestions");
@@ -40,6 +48,8 @@ let notes = [];
 let inlineEditingId = null;
 let reminderEditingId = null;
 let currentView = "all";
+let activeTag = null;
+let dateJumpTimer = null;
 const draftKey = "flow-notes:draft";
 
 function getDateKey(value) {
@@ -247,13 +257,34 @@ function clearDraft() {
   localStorage.removeItem(draftKey);
 }
 
+function noteTagKeys(note) {
+  return new Set((globalThis.flowTags?.findTags(note.text) || []).map((tag) => tag.key));
+}
+
 function getVisibleNotes() {
   const query = searchInput.value.trim().toLowerCase();
 
   return notes.filter((note) => {
     const matchesSearch = !query || note.text.toLowerCase().includes(query);
-    const matchesFavorite = currentView !== "favorites" || note.favorite;
-    return matchesSearch && matchesFavorite;
+    if (!matchesSearch) return false;
+    if (currentView === "favorites") return note.favorite;
+    if (currentView === "photos") return Boolean(note.image);
+    if (currentView === "reminders") return Boolean(note.remind_at);
+    if (currentView === "tags") {
+      const keys = noteTagKeys(note);
+      return keys.size > 0 && (!activeTag || keys.has(activeTag));
+    }
+    return true;
+  });
+}
+
+function setActiveView(view) {
+  currentView = view;
+  navButtons.forEach((item) => {
+    const active = item.dataset.view === view;
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
   });
 }
 
@@ -261,10 +292,79 @@ function filterByTag(tag) {
   if (!tag) return;
   clearSelection();
   hideTagSuggestions();
-  searchInput.value = `#${tag.label}`;
+  activeTag = tag.key;
+  searchInput.value = "";
+  setActiveView("tags");
   renderNotes({ scrollMode: "if-bottom" });
-  searchInput.focus();
-  searchInput.select();
+}
+
+function renderTagFilterPanel() {
+  if (!tagFilterPanel || !tagFilterList) return;
+  const tags = globalThis.flowTags?.collectTags(notes) || [];
+  tagFilterPanel.hidden = currentView !== "tags";
+  if (currentView !== "tags") return;
+
+  tagFilterList.replaceChildren();
+  if (!tags.length) {
+    const empty = document.createElement("p");
+    empty.className = "tag-filter-empty";
+    empty.textContent = t("No tags yet.");
+    tagFilterList.append(empty);
+    return;
+  }
+
+  tags.forEach((tag) => {
+    const button = createButton("", "tag-filter-button", `#${tag.label}`);
+    button.setAttribute("aria-pressed", String(tag.key === activeTag));
+    button.classList.toggle("active", tag.key === activeTag);
+    button.append(document.createTextNode(`#${tag.label}`));
+    const count = document.createElement("span");
+    count.className = "tag-filter-count";
+    count.textContent = String(tag.count);
+    button.append(count);
+    button.addEventListener("click", () => {
+      activeTag = activeTag === tag.key ? null : tag.key;
+      clearSelection();
+      renderNotes({ scrollMode: "if-bottom" });
+    });
+    tagFilterList.append(button);
+  });
+}
+
+function localDateValue(date = new Date()) {
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+}
+
+function findJumpTarget(visibleNotes, value) {
+  const selected = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(selected.getTime())) return null;
+  return visibleNotes.find((note) => getStartOfDay(note.created_at) >= selected)
+    || visibleNotes[visibleNotes.length - 1]
+    || null;
+}
+
+function jumpToDate(value) {
+  const target = findJumpTarget(getVisibleNotes(), value);
+  if (!target) {
+    showSelectionNotice(() => t("No notes on this date."));
+    return;
+  }
+
+  const element = [...timeline.children].find((row) => row.dataset?.noteId === target.id);
+  if (!element) return;
+  clearSelection();
+  element.scrollIntoView({ behavior: "smooth", block: "center" });
+  element.classList.add("note-jump-target");
+  clearTimeout(dateJumpTimer);
+  dateJumpTimer = setTimeout(() => element.classList.remove("note-jump-target"), 1900);
+}
+
+function openDateDialog() {
+  dateJumpInput.value = localDateValue();
+  dateDialog.returnValue = "";
+  dateDialog.showModal();
+  requestAnimationFrame(() => dateJumpInput.focus());
 }
 
 function setComposerDraft({ restoreDraft = true } = {}) {
@@ -434,6 +534,10 @@ function wireNoteSelection(item, note) {
 }
 
 function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
+  const allTags = globalThis.flowTags?.collectTags(notes) || [];
+  if (currentView === "tags" && activeTag && !allTags.some((tag) => tag.key === activeTag)) {
+    activeTag = null;
+  }
   const visibleNotes = getVisibleNotes();
   const distanceFromBottom = Math.max(0, timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop);
   const wasAtBottom = isTimelineAtBottom();
@@ -453,9 +557,19 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
   notesCount.textContent = selectedIds ? t("{count} selected", { count: selectedIds.size }) :
     flowLocale.count(visibleNotes.length, "note");
   favoritesCount.textContent = notes.filter((note) => note.favorite).length;
+  if (photosCount) photosCount.textContent = notes.filter((note) => note.image).length;
+  if (remindersCount) remindersCount.textContent = notes.filter((note) => note.remind_at).length;
+  if (tagsCount) tagsCount.textContent = allTags.length;
+  renderTagFilterPanel();
+  const selectedTag = activeTag ? allTags.find((tag) => tag.key === activeTag) : null;
   streamTitle.textContent = searchInput.value.trim()
     ? t("Search results")
-    : currentView === "favorites" ? t("Favorites") : t("All Notes");
+    : selectedTag ? `#${selectedTag.label}`
+    : currentView === "favorites" ? t("Favorites")
+    : currentView === "photos" ? t("Photos")
+    : currentView === "reminders" ? t("Reminders")
+    : currentView === "tags" ? t("Tags")
+    : t("All Notes");
   const today = new Date();
   streamDate.dateTime = today.toISOString();
   streamDate.textContent = new Intl.DateTimeFormat(flowLocale.locale(), {
@@ -484,10 +598,31 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
 
       empty.append(mark, title, subtitle);
     } else {
+      const query = searchInput.value.trim();
+      let titleKey = "No notes found.";
+      let icon = "search";
+      if (!query) {
+        if (currentView === "favorites") {
+          titleKey = "No favorites yet.";
+          icon = "star";
+        } else if (currentView === "photos") {
+          titleKey = "No photo notes yet.";
+          icon = "photo";
+        } else if (currentView === "reminders") {
+          titleKey = "No reminders yet.";
+          icon = "bell";
+        } else if (currentView === "tags" && activeTag) {
+          titleKey = "No notes with this tag.";
+          icon = "tag";
+        } else if (currentView === "tags") {
+          titleKey = "No tagged notes yet.";
+          icon = "tag";
+        }
+      }
       const title = document.createElement("p");
       title.className = "empty-title";
-      title.textContent = searchInput.value.trim() ? t("No notes found.") : t("No favorites yet.");
-      empty.append(createIcon(searchInput.value.trim() ? "search" : "star"), title);
+      title.textContent = t(titleKey);
+      empty.append(createIcon(icon), title);
     }
 
     timeline.append(empty);
@@ -739,16 +874,127 @@ function createNoteText(note) {
   editor.setAttribute("aria-label", t("Edit note"));
   editor.value = note.text;
   editor.rows = 1;
-  editor.addEventListener("input", () => autoGrowTextarea(editor, 260));
-  editor.addEventListener("keydown", (event) => handleInlineEditKeydown(event, note, editor));
+  const wrapper = document.createElement("div");
+  wrapper.className = "inline-editor-wrap";
+  const suggestions = document.createElement("div");
+  suggestions.className = "tag-suggestions inline-tag-suggestions";
+  suggestions.setAttribute("role", "listbox");
+  suggestions.setAttribute("aria-label", t("Tags"));
+  suggestions.hidden = true;
+  const state = { token: null, items: [], active: -1 };
 
+  function hideInlineSuggestions() {
+    suggestions.hidden = true;
+    suggestions.replaceChildren();
+    state.token = null;
+    state.items = [];
+    state.active = -1;
+  }
+
+  function applyInlineSuggestion(index = state.active) {
+    if (index < 0) return false;
+    const tag = state.items[index];
+    if (!tag || !state.token) return false;
+    const next = globalThis.flowTags.insert(editor.value, state.token, tag.label);
+    editor.value = next.text;
+    editor.setSelectionRange(next.caret, next.caret);
+    autoGrowTextarea(editor, 260);
+    hideInlineSuggestions();
+    editor.focus();
+    return true;
+  }
+
+  function setActiveInlineSuggestion(index) {
+    if (!state.items.length) return;
+    state.active = index < 0 ? state.items.length - 1 : index % state.items.length;
+    [...suggestions.children].forEach((item, itemIndex) => {
+      item.classList.toggle("active", itemIndex === state.active);
+      item.setAttribute("aria-selected", String(itemIndex === state.active));
+    });
+  }
+
+  function updateInlineSuggestions() {
+    if (!globalThis.flowTags || document.activeElement !== editor) {
+      hideInlineSuggestions();
+      return;
+    }
+    const result = globalThis.flowTags.suggestions(
+      editor.value,
+      editor.selectionStart ?? editor.value.length,
+      globalThis.flowTags.collectTags(notes),
+    );
+    if (!result.token || !result.items.length) {
+      hideInlineSuggestions();
+      return;
+    }
+    state.token = result.token;
+    state.items = result.items;
+    state.active = -1;
+    suggestions.replaceChildren();
+    result.items.forEach((tag, index) => {
+      const button = createButton(`#${tag.label}`, "tag-suggestion", `#${tag.label}`);
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", "false");
+      const count = document.createElement("span");
+      count.className = "tag-count";
+      count.textContent = String(tag.count);
+      button.append(count);
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        applyInlineSuggestion(index);
+      });
+      suggestions.append(button);
+    });
+    suggestions.hidden = false;
+  }
+
+  editor.addEventListener("input", () => {
+    autoGrowTextarea(editor, 260);
+    updateInlineSuggestions();
+  });
+  editor.addEventListener("click", updateInlineSuggestions);
+  editor.addEventListener("keydown", (event) => {
+    if (!suggestions.hidden) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setActiveInlineSuggestion(state.active + 1);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setActiveInlineSuggestion(state.active - 1);
+        return;
+      }
+      if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
+        if (state.active >= 0 && applyInlineSuggestion()) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+      }
+      if (event.key === "Tab") {
+        event.preventDefault();
+        applyInlineSuggestion(state.active < 0 ? 0 : state.active);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        hideInlineSuggestions();
+        return;
+      }
+    }
+    handleInlineEditKeydown(event, note, editor);
+  });
+
+  wrapper.append(editor, suggestions);
   requestAnimationFrame(() => {
     autoGrowTextarea(editor, 260);
     editor.focus();
     editor.setSelectionRange(editor.value.length, editor.value.length);
   });
 
-  return editor;
+  return wrapper;
 }
 
 function getReminderPresetIso(preset) {
@@ -1104,6 +1350,17 @@ deleteSelectedNotes.addEventListener("click", () => {
 deleteNotesDialog.addEventListener("close", () => {
   if (deleteNotesDialog.returnValue === "delete") deleteSelection();
 });
+jumpToDateButton.addEventListener("click", openDateDialog);
+dateJumpInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    dateDialog.returnValue = "go";
+    dateDialog.close();
+  }
+});
+dateDialog.addEventListener("close", () => {
+  if (dateDialog.returnValue === "go") jumpToDate(dateJumpInput.value);
+});
 undoDeleteNotes.addEventListener("click", undoSelectionDeletion);
 sidebarToggle.addEventListener("click", () => {
   const isOpen = document.body.classList.toggle("sidebar-open");
@@ -1113,15 +1370,9 @@ sidebarToggle.addEventListener("click", () => {
 navButtons.forEach((button) => {
   button.addEventListener("click", () => {
     clearSelection();
-    currentView = button.dataset.view;
-    navButtons.forEach((item) => {
-      item.classList.toggle("active", item === button);
-      if (item === button) {
-        item.setAttribute("aria-current", "page");
-      } else {
-        item.removeAttribute("aria-current");
-      }
-    });
+    const view = button.dataset.view;
+    if (view !== "tags") activeTag = null;
+    setActiveView(view);
     document.body.classList.remove("sidebar-open");
     sidebarToggle.setAttribute("aria-expanded", "false");
     renderNotes({ scrollMode: "if-bottom" });

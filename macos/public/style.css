@@ -102,6 +102,58 @@ body {
   color: var(--muted);
 }
 
+.tag-filter-panel {
+  margin-top: -12px;
+  padding: 0 4px;
+}
+
+.tag-filter-list {
+  display: grid;
+  gap: 2px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.tag-filter-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  font-size: 12px;
+}
+
+.tag-filter-button:hover,
+.tag-filter-button:focus-visible {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.tag-filter-button.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.tag-filter-count {
+  margin-left: auto;
+  color: var(--muted-soft);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-filter-empty {
+  margin: 4px 8px;
+  color: var(--muted-soft);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .sidebar-search {
   position: relative;
 }
@@ -201,6 +253,29 @@ body {
   color: var(--muted-soft);
   font-size: 11px;
   white-space: nowrap;
+}
+
+.stream-date-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 6px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.stream-date-button:hover,
+.stream-date-button:focus-visible {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.stream-date-button .ui-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .timeline {
@@ -314,6 +389,16 @@ body {
   color: var(--accent);
   font-size: 11px;
   line-height: 1.35;
+}
+
+.inline-editor-wrap {
+  display: grid;
+  gap: 6px;
+}
+
+.inline-tag-suggestions {
+  width: 100%;
+  margin: 0;
 }
 
 .inline-editor {
@@ -844,6 +929,56 @@ body {
 .delete-notes-dialog {
   max-width: min(380px, calc(100% - 24px));
   padding: 18px;
+}
+
+.date-dialog {
+  width: min(320px, calc(100% - 24px));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 18px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 5px 18px var(--overlay);
+}
+
+.date-dialog form {
+  display: grid;
+  gap: 14px;
+}
+
+.date-dialog h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.date-dialog input[type="date"] {
+  width: 100%;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 8px;
+  background: var(--field);
+  color: var(--ink);
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+}
+
+.date-dialog input[type="date"]:focus {
+  border-color: var(--control-border-strong);
+  box-shadow: 0 0 0 3px var(--focus-soft);
+}
+
+.date-dialog .selection-actions {
+  justify-content: flex-end;
+}
+
+.date-dialog::backdrop {
+  background: var(--overlay);
+}
+
+.note.note-jump-target {
+  background: var(--accent-soft);
 }
 
 .delete-notes-dialog h2 {

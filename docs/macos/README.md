@@ -25,6 +25,9 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 ## Features
 
 - Fast note capture and chronological note stream
+- Light, dark, and system themes
+- Hashtags with clickable filters and autocomplete
+- Quick filters for favorites, photos, reminders, and tags, plus date jump
 - Search, favorites, inline editing, and deletion
 - Photo notes with optional captions: paste, drop, or pick an image, including in Quick Capture
 - Draggable Quick Capture window with a configurable global shortcut

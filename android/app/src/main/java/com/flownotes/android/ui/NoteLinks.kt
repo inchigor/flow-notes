@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 
 internal data class NoteLink(val start: Int, val end: Int, val uri: Uri)
@@ -89,7 +90,11 @@ internal fun NoteText(
             }
             for (tag in tags) {
                 addStyle(
-                    SpanStyle(color = colors.onPrimaryContainer, background = colors.primaryContainer),
+                    SpanStyle(
+                        color = colors.onPrimaryContainer,
+                        background = colors.primaryContainer,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
                     tag.start,
                     tag.end,
                 )

@@ -36,12 +36,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -65,6 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -115,6 +119,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Date
@@ -204,6 +209,7 @@ private sealed interface TimelineItem {
     data class Message(val value: Note) : TimelineItem { override val key = "note:${value.id}" }
 }
 
+
 @Composable
 private fun Timeline(
     model: NotesViewModel,
@@ -225,13 +231,15 @@ private fun Timeline(
     val notes = (feed as? Feed.Ready)?.notes.orEmpty()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    var favorites by rememberSaveable { mutableStateOf(false) }
+    var filterName by rememberSaveable { mutableStateOf(TimelineFilter.ALL.name) }
+    var activeTag by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var reminding by rememberSaveable { mutableStateOf<String?>(null) }
     var submitted by rememberSaveable { mutableStateOf<String?>(null) }
     var highlighted by remember { mutableStateOf<String?>(null) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var selection by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -242,12 +250,13 @@ private fun Timeline(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val tagCounts = remember(notes) { collectTags(notes.map { it.text }) }
+    val filter = TimelineFilter.entries.first { it.name == filterName }
 
-    val items = remember(notes, favorites, query, zone) {
+    val items = remember(notes, filterName, activeTag, query, zone) {
         buildList<TimelineItem> {
             var previousDay: LocalDate? = null
             for (note in notes) {
-                if ((favorites && !note.favorite) || !note.text.contains(query.trim(), ignoreCase = true)) continue
+                if (!noteMatchesFilter(note, filter, activeTag, query)) continue
                 val date = Instant.ofEpochMilli(note.createdAt).atZone(zone).toLocalDate()
                 if (date != previousDay) {
                     add(TimelineItem.Day(date))
@@ -271,11 +280,12 @@ private fun Timeline(
             confirmDelete = false
             searching = false
             query = ""
-            favorites = false
+            filterName = TimelineFilter.ALL.name
+            activeTag = ""
         }
     }
-    LaunchedEffect(focusNote, feed, favorites, query) {
-        if (focusNote != null && feed is Feed.Ready && !favorites && query.isEmpty()) {
+    LaunchedEffect(focusNote, feed, filterName, query) {
+        if (focusNote != null && feed is Feed.Ready && filterName == TimelineFilter.ALL.name && query.isEmpty()) {
             val index = items.indexOfFirst { it is TimelineItem.Message && it.value.id == focusNote }
             if (index < 0) message(context.getString(R.string.note_not_found))
             else {
@@ -290,6 +300,9 @@ private fun Timeline(
             delay(2_400)
             highlighted = null
         }
+    }
+    LaunchedEffect(tagCounts) {
+        if (activeTag.isNotBlank() && tagCounts.none { it.key == activeTag }) activeTag = ""
     }
     LaunchedEffect(items, submitted) {
         val target = submitted ?: return@LaunchedEffect
@@ -330,6 +343,9 @@ private fun Timeline(
                         if (searching) Icon(Icons.Filled.Close, stringResource(R.string.close))
                         else Icon(Icons.Filled.Search, stringResource(R.string.search))
                     }
+                    IconButton(onClick = { showDatePicker = true }) {
+                        Icon(Icons.Filled.DateRange, stringResource(R.string.jump_to_date))
+                    }
                     IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
                 }
             }
@@ -349,13 +365,47 @@ private fun Timeline(
                     keyboard?.show()
                 }
             }
+            val filters = listOf(
+                TimelineFilter.ALL to stringResource(R.string.all_notes),
+                TimelineFilter.FAVORITES to stringResource(R.string.favorites),
+                TimelineFilter.PHOTOS to stringResource(R.string.photos),
+                TimelineFilter.REMINDERS to stringResource(R.string.reminders),
+                TimelineFilter.TAGS to stringResource(R.string.tags),
+            )
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
-                    FeedChip(stringResource(R.string.all_notes), !favorites) { favorites = false }
-                    FeedChip(stringResource(R.string.favorites), favorites) { favorites = true }
+                    filters.forEach { (value, label) ->
+                        FeedChip(label, filter == value) {
+                            filterName = value.name
+                            if (value != TimelineFilter.TAGS) activeTag = ""
+                        }
+                    }
+                }
+            }
+            if (filter == TimelineFilter.TAGS) {
+                if (tagCounts.isEmpty()) {
+                    Text(
+                        stringResource(R.string.no_tags_yet),
+                        Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 36.dp) {
+                            tagCounts.forEach { tag ->
+                                FeedChip("#${tag.label}", activeTag == tag.key) {
+                                    activeTag = if (activeTag == tag.key) "" else tag.key
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -366,7 +416,11 @@ private fun Timeline(
                 feed is Feed.Failed -> EmptyState(stringResource(R.string.load_error), null)
                 feed is Feed.Loading -> Unit
                 items.isEmpty() && query.isNotBlank() -> EmptyState(stringResource(R.string.empty_search), null)
-                items.isEmpty() && favorites -> EmptyState(stringResource(R.string.empty_favorites), null)
+                items.isEmpty() && filter == TimelineFilter.FAVORITES -> EmptyState(stringResource(R.string.empty_favorites), null)
+                items.isEmpty() && filter == TimelineFilter.PHOTOS -> EmptyState(stringResource(R.string.empty_photos), null)
+                items.isEmpty() && filter == TimelineFilter.REMINDERS -> EmptyState(stringResource(R.string.empty_reminders), null)
+                items.isEmpty() && filter == TimelineFilter.TAGS && activeTag.isNotBlank() -> EmptyState(stringResource(R.string.empty_tag), null)
+                items.isEmpty() && filter == TimelineFilter.TAGS -> EmptyState(stringResource(R.string.empty_tags), null)
                 items.isEmpty() -> EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_hint))
                 else -> LazyColumn(
                     state = listState,
@@ -398,9 +452,10 @@ private fun Timeline(
                                 },
                                 onIntentError = { message(context.getString(R.string.external_app_error)) },
                                 onOpenTag = { tag ->
-                                    searching = true
-                                    favorites = false
-                                    query = "#${tag.label}"
+                                    searching = false
+                                    query = ""
+                                    filterName = TimelineFilter.TAGS.name
+                                    activeTag = tag.key
                                 },
                                 onFavorite = {
                                     scope.launch { perform(context, message) { model.favorite(row.value) } }
@@ -440,7 +495,8 @@ private fun Timeline(
                             try {
                                 perform(context, message) {
                                     if (model.submit(DraftSlot.TIMELINE)) {
-                                        favorites = false
+                                        filterName = TimelineFilter.ALL.name
+                                        activeTag = ""
                                         searching = false
                                         query = ""
                                         submitted = id
@@ -518,6 +574,45 @@ private fun Timeline(
                 }
             },
         )
+    }
+
+    if (showDatePicker) {
+        val todayUtc = LocalDate.now(zone).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = todayUtc)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            val selected = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                            val rows = items.withIndex().mapNotNull { (index, item) ->
+                                val note = (item as? TimelineItem.Message)?.value ?: return@mapNotNull null
+                                index to Instant.ofEpochMilli(note.createdAt).atZone(zone).toLocalDate()
+                            }
+                            val target = nearestDateIndex(rows, selected)
+                            val note = target?.let { index ->
+                                (items.getOrNull(index) as? TimelineItem.Message)?.value
+                            }
+                            if (target == null || note == null) {
+                                message(context.getString(R.string.no_notes_on_date))
+                            } else {
+                                scope.launch {
+                                    listState.animateScrollToItem(target)
+                                    highlighted = note.id
+                                }
+                            }
+                        }
+                        showDatePicker = false
+                    },
+                ) { Text(stringResource(R.string.go)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        ) {
+            DatePicker(pickerState, Modifier.verticalScroll(rememberScrollState()))
+        }
     }
 }
 

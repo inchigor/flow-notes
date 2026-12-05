@@ -2,6 +2,11 @@
     <string name="app_name">Flow Notes</string>
     <string name="all_notes">All notes</string>
     <string name="favorites">Favorites</string>
+    <string name="photos">Photos</string>
+    <string name="tags">Tags</string>
+    <string name="jump_to_date">Jump to date</string>
+    <string name="go">Go</string>
+    <string name="no_tags_yet">No tags yet.</string>
     <string name="search">Search</string>
     <string name="search_hint">Find a note</string>
     <string name="settings">Settings</string>
@@ -16,7 +21,12 @@
     <string name="empty_title">A fresh page.</string>
     <string name="empty_hint">Write a thought to start your conversation.</string>
     <string name="empty_favorites">No favorites yet</string>
+    <string name="empty_photos">No photo notes yet</string>
+    <string name="empty_reminders">No reminders yet</string>
+    <string name="empty_tag">No notes with this tag</string>
+    <string name="empty_tags">No tagged notes yet</string>
     <string name="empty_search">No matching notes</string>
+    <string name="no_notes_on_date">No notes on this date.</string>
     <string name="today">Today</string>
     <string name="tomorrow">Tomorrow</string>
     <string name="yesterday">Yesterday</string>

@@ -56,6 +56,8 @@ The 2.1.1 guide is also available offline in **Settings → About**. The About s
 - **Quick Capture** puts a new note one shortcut away.
 - **Photo notes** can stand alone or include a comment. On Android, take a photo, choose from the gallery, or share an image to Flow Notes. On macOS, paste, drop, or pick an image. Quick Capture accepts photos on both platforms.
 - **Search and favorites** bring important notes back into view.
+- **Tags and filters** organize notes without folders. Write `#tag` in a note, then filter the timeline by tag, photo, or reminder; search combines with the active filter.
+- **Jump to a date** moves the timeline to a chosen day.
 - **Reminders** let you return to a thought at the right time.
 - **Clickable links** open HTTP and HTTPS URLs in your browser.
 - **Multi-select and undo** let you clear several notes together and restore them if needed.

@@ -1,5 +1,10 @@
 # Android changelog
 
+## Unreleased
+
+- Added hashtags in note text, clickable tag filters, and tag autocomplete in the composer, capture screen, and editor.
+- Added quick filters for photos, reminders, and tags, plus a jump-to-date picker. Filters and search can be combined.
+
 ## 2.1.1 - 2026-12-03
 
 - About in Settings shows the installed version, an offline English and Russian guide, project and privacy links, and a manual version check for this platform.

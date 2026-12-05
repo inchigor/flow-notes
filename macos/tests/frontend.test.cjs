@@ -40,6 +40,11 @@ class Element {
   setSelectionRange() {}
   select() {}
   scrollTo() {}
+  scrollIntoView() {}
+  close() {
+    this.open = false;
+    this.listeners.close?.();
+  }
   requestSubmit() { return this.listeners.submit({ preventDefault() {} }); }
 }
 
@@ -93,6 +98,8 @@ async function load(name) {
     console: { error() {} },
     localStorage: { getItem: () => "", setItem() {}, removeItem() {} },
     requestAnimationFrame: (callback) => callback(),
+    setTimeout: (callback, delay) => setTimeout(callback, delay),
+    clearTimeout: (timer) => clearTimeout(timer),
   });
   for (const script of ["translations", "i18n", "tags", name]) {
     const source = path.join(__dirname, "..", "public", `${script}.js`);
@@ -106,6 +113,7 @@ async function load(name) {
     rejectSave() { rejectSave = true; },
     setSelectionCollapsed(value) { selectionCollapsed = value; },
     setActiveElement(element) { document.activeElement = element; },
+    evaluate(expression) { return vm.runInContext(expression, context); },
     async reloadImportedNotes(notes) {
       importedNotes = notes;
       await eventListeners["notes-reloaded"]({});
@@ -285,7 +293,48 @@ test("hashtags render as tags but URLs and C# stay text", async () => {
   const tags = body.children.filter((child) => child.className === "note-tag");
   assert.deepEqual(tags.map((tag) => tag.textContent), ["#Идея", "#Work"]);
   tags[0].listeners.click({ preventDefault() {}, stopPropagation() {} });
-  assert.equal(harness.elements.get("#searchInput").value, "#Идея");
+  assert.equal(harness.elements.get("#searchInput").value, "");
+  assert.equal(harness.evaluate("currentView"), "tags");
+  assert.equal(harness.evaluate("activeTag"), "идея");
+});
+
+test("quick filters combine with search and tags", async () => {
+  const harness = await load("app");
+  const note = (id, text, extra = {}) => ({
+    id, text, created_at: "2026-12-01T10:00:00Z", favorite: false, remind_at: null, image: null, ...extra,
+  });
+  harness.renderNotes([
+    note("a", "#Work favorite", { favorite: true, image: "image-a", remind_at: "2026-12-06T09:00:00Z" }),
+    note("b", "plain"),
+    note("c", "photo", { image: "image-c" }),
+    note("d", "remind", { remind_at: "2026-12-06T10:00:00Z" }),
+    note("e", "#Отдых"),
+  ]);
+  const visible = (view, tag = null, query = "") => harness.evaluate(
+    `currentView=${JSON.stringify(view)}; activeTag=${JSON.stringify(tag)}; searchInput.value=${JSON.stringify(query)}; getVisibleNotes().map((note) => note.id)`,
+  );
+  assert.deepEqual(Array.from(visible("all")), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(Array.from(visible("favorites")), ["a"]);
+  assert.deepEqual(Array.from(visible("photos")), ["a", "c"]);
+  assert.deepEqual(Array.from(visible("reminders")), ["a", "d"]);
+  assert.deepEqual(Array.from(visible("tags")), ["a", "e"]);
+  assert.deepEqual(Array.from(visible("tags", "work")), ["a"]);
+  assert.deepEqual(Array.from(visible("tags", "work", "missing")), []);
+  assert.deepEqual(Array.from(visible("favorites", null, "work")), ["a"]);
+});
+
+test("date jump selects the first note on or after the chosen day", async () => {
+  const harness = await load("app");
+  const notes = [
+    { id: "first", text: "first", created_at: "2026-12-01T10:00:00Z" },
+    { id: "second", text: "second", created_at: "2026-12-03T10:00:00Z" },
+    { id: "third", text: "third", created_at: "2026-12-05T10:00:00Z" },
+  ];
+  harness.renderNotes(notes);
+  assert.equal(harness.evaluate('findJumpTarget(getVisibleNotes(), "2026-12-02").id'), "second");
+  assert.equal(harness.evaluate('findJumpTarget(getVisibleNotes(), "2026-12-04").id'), "third");
+  assert.equal(harness.evaluate('findJumpTarget(getVisibleNotes(), "2026-11-30").id'), "first");
+  assert.equal(harness.evaluate('findJumpTarget(getVisibleNotes(), "2026-12-06").id'), "third");
 });
 
 test("tag autocomplete accepts with Tab and does not break Enter saving", async () => {
