@@ -5,6 +5,8 @@
 - Added Light, Dark, and System themes. The system theme follows macOS without a restart.
 - Added hashtags in note text, clickable tag filters, and tag autocomplete in the composer and Quick Capture.
 - Added quick filters for photos, reminders, and tags, plus a jump-to-date picker. Filters and search can be combined.
+- Hashtags that follow links keep the same accent highlight as other tags.
+- Removed a duplicate `#` that could appear before highlighted hashtags.
 
 ## 2.1.1 - 2026-12-03
 

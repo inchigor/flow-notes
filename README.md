@@ -15,9 +15,9 @@
   </p>
 
   <p>
-    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/macos-v2.1.1/Flow-Notes-macOS-2.1.1-arm64.dmg">Download for macOS</a></strong>
+    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/macos-v2.2.0/Flow-Notes-macOS-2.2.0-arm64.dmg">Download for macOS</a></strong>
     &nbsp;·&nbsp;
-    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/android-v2.1.1/Flow-Notes-Android-2.1.1.apk">Download for Android</a></strong>
+    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/android-v2.2.0/Flow-Notes-Android-2.2.0.apk">Download for Android</a></strong>
   </p>
 
   <p><sub>Apple Silicon DMG · Android 8.0+ APK · <a href="https://github.com/inchigor/flow-notes/releases">Release notes and checksums</a></sub></p>
@@ -49,12 +49,13 @@
 
 [English](docs/guide.md#english) · [Русский](docs/guide.md#русский)
 
-The 2.1.1 guide is also available offline in **Settings → About**. The About section shows the installed version and checks for platform updates when you select **Check for updates**.
+The 2.2.0 guide is also available offline in **Settings → About**. The About section shows the installed version and checks for platform updates when you select **Check for updates**.
 
 ## Capture and find
 
 - **Quick Capture** puts a new note one shortcut away.
 - **Photo notes** can stand alone or include a comment. On Android, take a photo, choose from the gallery, or share an image to Flow Notes. On macOS, paste, drop, or pick an image. Quick Capture accepts photos on both platforms.
+- **Light, dark, and system themes** are available on macOS; Android already supports all three.
 - **Search and favorites** bring important notes back into view.
 - **Tags and filters** organize notes without folders. Write `#tag` in a note, then filter the timeline by tag, photo, or reminder; search combines with the active filter.
 - **Jump to a date** moves the timeline to a chosen day.

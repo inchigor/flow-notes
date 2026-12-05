@@ -4,6 +4,7 @@
 
 - Added hashtags in note text, clickable tag filters, and tag autocomplete in the composer, capture screen, and editor.
 - Added quick filters for photos, reminders, and tags, plus a jump-to-date picker. Filters and search can be combined.
+- Hashtags that follow links keep the same accent highlight as other tags.
 
 ## 2.1.1 - 2026-12-03
 
