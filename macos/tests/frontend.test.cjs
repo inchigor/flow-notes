@@ -32,6 +32,7 @@ class Element {
   addEventListener(name, callback) { this.listeners[name] = callback; }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
+  remove() {}
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   removeAttribute(name) { this.attributes.delete(name); }
   focus() {}
@@ -57,6 +58,7 @@ async function load(name) {
   const documentListeners = {};
   let selectionCollapsed = true;
   let rejectSave = false;
+  const copiedText = [];
   const document = {
     querySelector(selector) {
       if (!elements.has(selector)) elements.set(selector, new Element());
@@ -91,10 +93,20 @@ async function load(name) {
         const now = new Date().toISOString();
         return { id: "test", text: args.text, created_at: now, updated_at: now };
       }
+      if (command === "update_note") {
+        const note = importedNotes.find((item) => item.id === args.id);
+        if (note) {
+          if (args.text != null) note.text = args.text;
+          return note;
+        }
+        const now = new Date().toISOString();
+        return { id: args.id, text: args.text ?? "", created_at: now, updated_at: now };
+      }
     } },
   } };
   const context = vm.createContext({
     document, window, URL, HTMLElement: Element,
+    navigator: { clipboard: { writeText: async (text) => { copiedText.push(text); } } },
     console: { error() {} },
     localStorage: { getItem: () => "", setItem() {}, removeItem() {} },
     requestAnimationFrame: (callback) => callback(),
@@ -109,6 +121,7 @@ async function load(name) {
   return {
     elements,
     calls,
+    copiedText,
     documentListeners,
     rejectSave() { rejectSave = true; },
     setSelectionCollapsed(value) { selectionCollapsed = value; },
@@ -197,6 +210,24 @@ test("Favorite button: state and action label distinguish adding from removing",
     assert.equal(button.classList.contains("active"), favorite);
     assert.equal(harness.elements.get("#favoritesCount").textContent, favorite ? 1 : 0);
   }
+});
+
+test("Copy button: copies the note text and confirms, and is hidden for empty notes", async () => {
+  const harness = await load("app");
+  const now = new Date().toISOString();
+  harness.renderNotes([{ id: "sample", text: "A test note", created_at: now }]);
+  const note = harness.elements.get("#timeline").children.find((item) => item.className === "note");
+  const actions = note.children.find((item) => item.className === "note-actions");
+  const button = actions.children.find((item) => item.attributes.get("aria-label") === "Copy");
+  assert.ok(button, "copy button is rendered for a text note");
+  await button.listeners.click({ preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(harness.copiedText, ["A test note"]);
+  assert.equal(harness.elements.get("#selectionMessage").textContent, "Copied.");
+
+  harness.renderNotes([{ id: "image", text: "", created_at: now }]);
+  const imageNote = harness.elements.get("#timeline").children.find((item) => item.className === "note");
+  const imageActions = imageNote.children.find((item) => item.className === "note-actions");
+  assert.ok(!imageActions.children.some((item) => item.attributes.get("aria-label") === "Copy"));
 });
 
 test("Stylesheet: note actions hide by default and reveal on hover, focus, or touch", () => {
@@ -297,6 +328,45 @@ test("hashtags render as tags but URLs and C# stay text", async () => {
   assert.equal(harness.elements.get("#searchInput").value, "");
   assert.equal(harness.evaluate("currentView"), "tags");
   assert.equal(harness.evaluate("activeTag"), "идея");
+});
+
+test("tag rename replaces whole tokens only and validates labels", async () => {
+  const harness = await load("app");
+  assert.equal(
+    harness.evaluate('flowTags.rename("#Work and #workout #WORK", "work", "Job")'),
+    "#Job and #workout #Job",
+  );
+  assert.equal(harness.evaluate('flowTags.rename("no tags", "work", "Job")'), null);
+  assert.equal(harness.evaluate('flowTags.validLabel("Job-2")'), true);
+  assert.equal(harness.evaluate('flowTags.validLabel("работа")'), true);
+  assert.equal(harness.evaluate('flowTags.validLabel("-job")'), false);
+  assert.equal(harness.evaluate('flowTags.validLabel("two words")'), false);
+  assert.equal(harness.evaluate('flowTags.validLabel("x".repeat(65))'), false);
+});
+
+test("renaming a tag updates every note through the dialog", async () => {
+  const harness = await load("app");
+  const now = new Date().toISOString();
+  harness.renderNotes([
+    { id: "a", text: "Plan #Work today", created_at: now },
+    { id: "b", text: "#work and #workout", created_at: now },
+    { id: "c", text: "no tags", created_at: now },
+  ]);
+  harness.evaluate('currentView = "tags"; activeTag = "work"; renderTagFilterPanel()');
+  const row = harness.elements.get("#tagFilterList").children
+    .find((item) => item.className === "tag-filter-row" && item.children[0]?.title === "#Work");
+  const renameButton = row.children.find((item) => item.className === "tag-rename-button");
+  renameButton.listeners.click();
+  assert.equal(harness.elements.get("#renameTagDialog").open, true);
+  assert.equal(harness.elements.get("#renameTagInput").value, "Work");
+  harness.elements.get("#renameTagInput").value = "#Job";
+  await harness.elements.get("#renameTagForm").listeners.submit({ preventDefault() {} });
+  assert.equal(
+    harness.evaluate('notes.map((note) => note.text).join("|")'),
+    "Plan #Job today|#Job and #workout|no tags",
+  );
+  assert.equal(harness.evaluate("activeTag"), "job");
+  assert.equal(harness.elements.get("#selectionMessage").textContent, "Tag renamed.");
 });
 
 test("quick filters combine with search and tags", async () => {

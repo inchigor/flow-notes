@@ -76,12 +76,30 @@
     return { text: nextText, caret: token.start + label.length + 1 + trailing.length };
   }
 
+  function rename(text, key, label) {
+    const matches = findTags(text).filter((tag) => tag.key === key);
+    if (!matches.length) return null;
+    let next = text;
+    for (const tag of matches.reverse()) {
+      next = `${next.slice(0, tag.start)}#${label}${next.slice(tag.end)}`;
+    }
+    return next;
+  }
+
+  function validLabel(label) {
+    if (!label || label.length > MAX_TAG_LENGTH) return false;
+    const tags = findTags(`#${label}`);
+    return tags.length === 1 && tags[0].start === 0 && tags[0].end === label.length + 1;
+  }
+
   globalThis.flowTags = {
     activeToken,
     collectTags,
     findTags,
     insert,
     normalize,
+    rename,
     suggestions,
+    validLabel,
   };
 })();

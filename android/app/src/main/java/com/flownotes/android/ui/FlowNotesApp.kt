@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -245,6 +246,7 @@ private fun Timeline(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var viewingImage by rememberSaveable { mutableStateOf<String?>(null) }
+    var renamingTag by remember { mutableStateOf<TagCount?>(null) }
     val selecting = selection != null
     val selectedIds = remember(selection) { selection.orEmpty().toSet() }
     val focusManager = LocalFocusManager.current
@@ -403,6 +405,15 @@ private fun Timeline(
                                 FeedChip("#${tag.label}", activeTag == tag.key) {
                                     activeTag = if (activeTag == tag.key) "" else tag.key
                                 }
+                                if (activeTag == tag.key) {
+                                    IconButton(onClick = { renamingTag = tag }) {
+                                        Icon(
+                                            Icons.Filled.Edit,
+                                            stringResource(R.string.rename_tag),
+                                            Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -544,6 +555,26 @@ private fun Timeline(
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }, enabled = !deleting) {
                     Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    renamingTag?.let { tag ->
+        RenameTagDialog(
+            tag = tag,
+            onClose = { renamingTag = null },
+            onRename = { label ->
+                scope.launch {
+                    perform(context, message) {
+                        val edits = notes.mapNotNull { note ->
+                            renameTag(note.text, tag.key, label)?.let { note.id to it }
+                        }
+                        model.editAll(edits)
+                        if (edits.isNotEmpty() && activeTag == tag.key) activeTag = label.lowercase(Locale.ROOT)
+                        renamingTag = null
+                        message(context.getString(R.string.tag_renamed))
+                    }
                 }
             },
         )
@@ -822,6 +853,13 @@ private fun MessageBubble(
                     launchNoteIntent(context, shareNoteIntent(note.text), onIntentError)
                 },
             )
+            if (note.text.isNotBlank()) DropdownMenuItem(
+                text = { Text(stringResource(R.string.copy_note)) },
+                onClick = {
+                    menu = false
+                    copyNoteText(context, note.text)
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(if (note.favorite) R.string.remove_favorite else R.string.add_favorite)) },
                 onClick = { menu = false; onFavorite() },
@@ -1022,6 +1060,49 @@ private fun DraftCapture(
         focus.requestFocus()
         keyboard?.show()
     }
+}
+
+@Composable
+private fun RenameTagDialog(
+    tag: TagCount,
+    onClose: () -> Unit,
+    onRename: (String) -> Unit,
+) {
+    var value by rememberSaveable(tag.key) { mutableStateOf(tag.label) }
+    val label = value.trim().trimStart('#').trim()
+    val valid = validTagLabel(label)
+    val invalid = value.isNotBlank() && !valid
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.rename_tag)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.tag_name)) },
+                    isError = invalid,
+                )
+                if (invalid) {
+                    Text(
+                        stringResource(R.string.tag_name_invalid),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onRename(label) },
+                enabled = valid && label != tag.label,
+            ) { Text(stringResource(R.string.rename)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

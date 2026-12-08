@@ -32,6 +32,11 @@ const noteMenu = document.querySelector("#noteMenu");
 const selectNote = document.querySelector("#selectNote");
 const deleteNotesDialog = document.querySelector("#deleteNotesDialog");
 const deleteNotesPrompt = document.querySelector("#deleteNotesPrompt");
+const renameTagDialog = document.querySelector("#renameTagDialog");
+const renameTagForm = document.querySelector("#renameTagForm");
+const renameTagInput = document.querySelector("#renameTagInput");
+const renameTagError = document.querySelector("#renameTagError");
+const cancelRenameTag = document.querySelector("#cancelRenameTag");
 
 const imageViewer = document.querySelector("#imageViewer");
 const feedImages = globalThis.flowImages?.timelineImages(timeline);
@@ -41,6 +46,7 @@ let savingImage = false;
 let selectedIds = null;
 let selectionAnchor = null;
 let menuNoteId = null;
+let renamingTag = null;
 let undoAvailable = false;
 let selectionBusy = false;
 
@@ -314,6 +320,9 @@ function renderTagFilterPanel() {
   }
 
   tags.forEach((tag) => {
+    const row = document.createElement("div");
+    row.className = "tag-filter-row";
+
     const button = createButton("", "tag-filter-button", `#${tag.label}`);
     button.setAttribute("aria-pressed", String(tag.key === activeTag));
     button.classList.toggle("active", tag.key === activeTag);
@@ -327,8 +336,54 @@ function renderTagFilterPanel() {
       clearSelection();
       renderNotes({ scrollMode: "if-bottom" });
     });
-    tagFilterList.append(button);
+
+    const rename = createButton("", "tag-rename-button", t("Rename tag"));
+    rename.setAttribute("aria-label", t("Rename tag"));
+    rename.append(createIcon("pencil"));
+    rename.addEventListener("click", () => openRenameTagDialog(tag));
+
+    row.append(button, rename);
+    tagFilterList.append(row);
   });
+}
+
+function openRenameTagDialog(tag) {
+  renamingTag = tag;
+  renameTagInput.value = tag.label;
+  renameTagError.hidden = true;
+  renameTagError.textContent = "";
+  renameTagDialog.showModal();
+  requestAnimationFrame(() => {
+    renameTagInput.focus();
+    renameTagInput.select();
+  });
+}
+
+async function renameTagEverywhere(tag, label) {
+  const edits = notes
+    .map((note) => ({ note, text: globalThis.flowTags.rename(note.text || "", tag.key, label) }))
+    .filter(({ text }) => text !== null);
+
+  let failed = 0;
+  const updated = [];
+  for (const { note, text } of edits) {
+    try {
+      updated.push(await updateNote(note.id, { text }));
+    } catch (error) {
+      console.error(error);
+      failed += 1;
+    }
+  }
+
+  const byId = new Map(updated.map((note) => [note.id, note]));
+  notes = notes.map((note) => byId.get(note.id) || note);
+  if (activeTag === tag.key && failed < edits.length) activeTag = globalThis.flowTags.normalize(label);
+  renderNotes({ scrollMode: "preserve" });
+  renderTagFilterPanel();
+  showSelectionNotice(
+    () => failed ? t("Could not rename the tag in some notes.") : t("Tag renamed."),
+    { undo: false },
+  );
 }
 
 function localDateValue(date = new Date()) {
@@ -399,6 +454,34 @@ function createIcon(name) {
   return icon;
 }
 
+async function copyText(text) {
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.position = "fixed";
+  field.style.opacity = "0";
+  document.body.append(field);
+  field.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch (error) {
+    console.error(error);
+  }
+  field.remove();
+  if (copied) return true;
+
+  const clipboard = globalThis.navigator?.clipboard;
+  if (!clipboard?.writeText) return false;
+  try {
+    await clipboard.writeText(text);
+    return true;
+  } catch (error) {
+    console.error(error);
+    return false;
+  }
+}
+
 function isTimelineAtBottom(threshold = 80) {
   return timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop <= threshold;
 }
@@ -445,11 +528,11 @@ function clearSelection() {
 }
 
 let selectionNoticeText;
-function showSelectionNotice(message) {
+function showSelectionNotice(message, { undo = undoAvailable } = {}) {
   selectionNoticeText = message;
   selectionNotice.hidden = false;
   selectionMessage.textContent = message();
-  undoDeleteNotes.hidden = !undoAvailable;
+  undoDeleteNotes.hidden = !undo;
 }
 
 async function deleteSelection() {
@@ -685,6 +768,15 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
       toggleFavorite(note);
     });
 
+    const copy = createButton("", "icon-button", "Copy");
+    copy.setAttribute("aria-label", t("Copy"));
+    copy.append(createIcon("copy"));
+    copy.addEventListener("click", async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (await copyText(note.text)) showSelectionNotice(() => t("Copied."), { undo: false });
+    });
+
     const edit = createButton("", "icon-button", "Edit");
     edit.setAttribute("aria-label", t("Edit"));
     edit.append(createIcon("pencil"));
@@ -703,7 +795,9 @@ function renderNotes({ scrollMode = "preserve", smooth = false } = {}) {
       removeNote(note);
     });
 
-    actions.append(reminder, favorite, edit, remove);
+    actions.append(reminder, favorite);
+    if (note.text) actions.append(copy);
+    actions.append(edit, remove);
     item.append(time, body, actions);
     timeline.append(item);
   });
@@ -1348,6 +1442,28 @@ deleteSelectedNotes.addEventListener("click", () => {
 });
 deleteNotesDialog.addEventListener("close", () => {
   if (deleteNotesDialog.returnValue === "delete") deleteSelection();
+});
+renameTagForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!renamingTag) return;
+  const label = renameTagInput.value.trim().replace(/^#+/u, "").trim();
+  if (!globalThis.flowTags.validLabel(label)) {
+    renameTagError.textContent = t("Use letters, numbers, _ or - and start and end with a letter, number or _.");
+    renameTagError.hidden = false;
+    return;
+  }
+  const tag = renamingTag;
+  renamingTag = null;
+  if (label === tag.label) {
+    renameTagDialog.close();
+    return;
+  }
+  await renameTagEverywhere(tag, label);
+  renameTagDialog.close();
+});
+cancelRenameTag.addEventListener("click", () => renameTagDialog.close());
+renameTagDialog.addEventListener("close", () => {
+  renamingTag = null;
 });
 jumpToDateButton.addEventListener("click", openDateDialog);
 dateJumpInput.addEventListener("keydown", (event) => {

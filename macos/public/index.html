@@ -117,6 +117,18 @@
         <button id="confirmDeleteNotes" value="delete" data-i18n="Delete">Delete</button>
       </form>
     </dialog>
+    <dialog id="renameTagDialog" class="rename-tag-dialog" aria-labelledby="renameTagTitle">
+      <h2 id="renameTagTitle" data-i18n="Rename tag">Rename tag</h2>
+      <form id="renameTagForm">
+        <label for="renameTagInput" data-i18n="Tag name">Tag name</label>
+        <input id="renameTagInput" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+        <p id="renameTagError" class="rename-tag-error" role="alert" hidden></p>
+        <div class="selection-actions">
+          <button id="cancelRenameTag" type="button" data-i18n="Cancel">Cancel</button>
+          <button type="submit" data-i18n="Rename">Rename</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="imageViewer" class="image-viewer" aria-label="Photo" data-i18n-aria-label="Photo">
       <form method="dialog" class="selection-actions">
         <button data-image-zoom type="button" aria-pressed="false" data-i18n="Actual size">Actual size</button>

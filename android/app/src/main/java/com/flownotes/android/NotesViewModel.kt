@@ -112,6 +112,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     fun testNotification() = app.reminders.testNotification()
 
     suspend fun edit(note: Note, text: String) = store.edit(note.id, text)
+    suspend fun editAll(edits: List<Pair<String, String>>) = store.editAll(edits)
     suspend fun favorite(note: Note) = store.favorite(note.id, !note.favorite)
     suspend fun deleteAll(ids: Collection<String>) = app.images.gate.withLock {
         app.reminders.mutate(ids) { store.deleteAll(ids) }.also { removed ->

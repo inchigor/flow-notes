@@ -7,8 +7,11 @@ import com.flownotes.android.ui.collectTags
 import com.flownotes.android.ui.insertTag
 import com.flownotes.android.ui.noteLinks
 import com.flownotes.android.ui.noteTags
+import com.flownotes.android.ui.renameTag
 import com.flownotes.android.ui.tagSuggestions
+import com.flownotes.android.ui.validTagLabel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,6 +55,19 @@ class NoteTagsTest {
         val (token, items) = tagSuggestions(text, text.length, tags)
         assertEquals(TagToken(5, 8, "Ра"), token)
         assertEquals(listOf("работа", "разное"), items.map { it.key })
+    }
+
+    @Test fun renamesWholeTagsOnlyAndKeepsOtherText() {
+        assertEquals("#Job and #workout #Job", renameTag("#Work and #workout #WORK", "work", "Job"))
+        assertNull(renameTag("no tags", "work", "Job"))
+    }
+
+    @Test fun validatesTagLabels() {
+        assertTrue(validTagLabel("Job-2"))
+        assertTrue(validTagLabel("работа"))
+        assertFalse(validTagLabel("-job"))
+        assertFalse(validTagLabel("two words"))
+        assertFalse(validTagLabel("x".repeat(65)))
     }
 
     @Test fun insertsTheTagAndKeepsExistingText() {

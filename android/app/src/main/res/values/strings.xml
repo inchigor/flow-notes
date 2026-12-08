@@ -7,6 +7,11 @@
     <string name="jump_to_date">Jump to date</string>
     <string name="go">Go</string>
     <string name="no_tags_yet">No tags yet.</string>
+    <string name="rename_tag">Rename tag</string>
+    <string name="tag_name">Tag name</string>
+    <string name="tag_name_invalid">Use letters, numbers, _ or -; start and end with a letter, number or _.</string>
+    <string name="rename">Rename</string>
+    <string name="tag_renamed">Tag renamed</string>
     <string name="search">Search</string>
     <string name="search_hint">Find a note</string>
     <string name="settings">Settings</string>
@@ -79,6 +84,7 @@
     <string name="export_details">JSON works with older versions. A ZIP backup includes original images.</string>
     <string name="select_note">Select</string>
     <string name="share_note">Share</string>
+    <string name="copy_note">Copy</string>
     <string name="select_all">Select all</string>
     <string name="cancel_selection">Cancel selection</string>
     <string name="selected_count">%1$d selected</string>

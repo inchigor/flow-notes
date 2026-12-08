@@ -7,6 +7,11 @@
     <string name="jump_to_date">Перейти к дате</string>
     <string name="go">Перейти</string>
     <string name="no_tags_yet">Тегов пока нет.</string>
+    <string name="rename_tag">Переименовать тег</string>
+    <string name="tag_name">Название тега</string>
+    <string name="tag_name_invalid">Используйте буквы, цифры, _ или -; начинайте и заканчивайте буквой, цифрой или _.</string>
+    <string name="rename">Переименовать</string>
+    <string name="tag_renamed">Тег переименован</string>
     <string name="search">Поиск</string>
     <string name="search_hint">Найти заметку</string>
     <string name="settings">Настройки</string>
@@ -79,6 +84,7 @@
     <string name="export_details">JSON совместим со старыми версиями. ZIP-копия включает оригиналы изображений.</string>
     <string name="select_note">Выбрать</string>
     <string name="share_note">Поделиться</string>
+    <string name="copy_note">Копировать</string>
     <string name="select_all">Выбрать все</string>
     <string name="cancel_selection">Отменить выбор</string>
     <string name="selected_count">Выбрано %1$d</string>

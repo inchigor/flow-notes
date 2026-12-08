@@ -1,5 +1,8 @@
 package com.flownotes.android.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -56,6 +59,11 @@ internal fun shareNoteIntent(text: String): Intent =
         Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
         null,
     )
+
+internal fun copyNoteText(context: Context, text: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText(null, text))
+}
 
 @Composable
 internal fun NoteText(

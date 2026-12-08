@@ -103,6 +103,16 @@ class NoteStore(private val database: NotesDatabase) {
         dao.edit(id, body, System.currentTimeMillis())
     }
 
+    suspend fun editAll(edits: List<Pair<String, String>>) = database.withTransaction {
+        val now = System.currentTimeMillis()
+        for ((id, text) in edits) {
+            val body = text.trim()
+            val note = dao.findAll(listOf(id)).singleOrNull() ?: continue
+            require(body.isNotEmpty() || note.image != null)
+            dao.edit(id, body, now)
+        }
+    }
+
     suspend fun favorite(id: String, favorite: Boolean) =
         dao.favorite(id, favorite, System.currentTimeMillis())
 

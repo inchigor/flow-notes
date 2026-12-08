@@ -65,3 +65,19 @@ internal fun insertTag(text: String, token: TagToken, label: String): Pair<Strin
     val next = text.substring(0, token.start) + "#" + label + trailing + text.substring(token.end)
     return next to (token.start + label.length + 1 + trailing.length)
 }
+
+internal fun renameTag(text: String, key: String, label: String): String? {
+    val matches = noteTags(text).filter { it.key == key }
+    if (matches.isEmpty()) return null
+    var next = text
+    for (tag in matches.asReversed()) {
+        next = next.substring(0, tag.start) + "#" + label + next.substring(tag.end)
+    }
+    return next
+}
+
+internal fun validTagLabel(label: String): Boolean {
+    if (label.isEmpty() || label.length > MAX_TAG_LENGTH) return false
+    val tags = noteTags("#$label")
+    return tags.size == 1 && tags[0].start == 0 && tags[0].end == label.length + 1
+}
