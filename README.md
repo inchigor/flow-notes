@@ -49,7 +49,7 @@
 
 [English](docs/guide.md#english) · [Русский](docs/guide.md#русский)
 
-The 2.2.0 guide is also available offline in **Settings → About**. The About section shows the installed version and checks for platform updates when you select **Check for updates**.
+The user guide is also available offline in **Settings → About**. The About section shows the installed version and checks for platform updates when you select **Check for updates**.
 
 ## Capture and find
 
