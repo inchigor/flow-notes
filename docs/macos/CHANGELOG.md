@@ -1,5 +1,10 @@
 # macOS changelog
 
+## 2.2.1 - 2026-12-08
+
+- Added a Copy action to each note to copy its text.
+- Rename a tag from the Tags list to update it in every note at once.
+
 ## 2.2.0 - 2026-12-05
 
 - Added Light, Dark, and System themes. The system theme follows macOS without a restart.

@@ -1,5 +1,12 @@
 # Android changelog
 
+## 2.2.1 - 2026-12-08
+
+- Added Copy to the note menu.
+- Rename a tag from the tag chips to update it in every note at once.
+
+The APK is signed with the existing release key and versionCode 9 installs over 2.2.0 without clearing notes, settings, or the sync vault.
+
 ## 2.2.0 - 2026-12-05
 
 - Added hashtags in note text, clickable tag filters, and tag autocomplete in the composer, capture screen, and editor.
