@@ -15,9 +15,9 @@
   </p>
 
   <p>
-    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/macos-v2.2.0/Flow-Notes-macOS-2.2.0-arm64.dmg">Download for macOS</a></strong>
+    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/macos-v2.2.1/Flow-Notes-macOS-2.2.1-arm64.dmg">Download for macOS</a></strong>
     &nbsp;·&nbsp;
-    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/android-v2.2.0/Flow-Notes-Android-2.2.0.apk">Download for Android</a></strong>
+    <strong><a href="https://github.com/inchigor/flow-notes/releases/download/android-v2.2.1/Flow-Notes-Android-2.2.1.apk">Download for Android</a></strong>
   </p>
 
   <p><sub>Apple Silicon DMG · Android 8.0+ APK · <a href="https://github.com/inchigor/flow-notes/releases">Release notes and checksums</a></sub></p>

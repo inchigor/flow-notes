@@ -6,7 +6,7 @@
 
 ## Установка
 
-[Android 2.2.0](https://github.com/inchigor/flow-notes/releases/tag/android-v2.2.0) · [История изменений](CHANGELOG.md)
+[Android 2.2.1](https://github.com/inchigor/flow-notes/releases/tag/android-v2.2.1) · [История изменений](CHANGELOG.md)
 
 Подписанный APK обновляет предыдущий релиз с сохранением локальных заметок и настроек.
 
