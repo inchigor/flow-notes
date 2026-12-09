@@ -1165,7 +1165,7 @@ dependencies = [
 
 [[package]]
 name = "flow-notes"
-version = "2.2.1"
+version = "2.2.2"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",

@@ -113,7 +113,7 @@ async function load(name) {
     setTimeout: (callback, delay) => setTimeout(callback, delay),
     clearTimeout: (timer) => clearTimeout(timer),
   });
-  for (const script of ["translations", "i18n", "tags", name]) {
+  for (const script of ["translations", "i18n", "tags", "checklists", name]) {
     const source = path.join(__dirname, "..", "public", `${script}.js`);
     vm.runInContext(fs.readFileSync(source, "utf8"), context, { filename: source });
   }
@@ -329,6 +329,87 @@ test("hashtags render as tags but URLs and C# stay text", async () => {
   assert.equal(harness.evaluate("currentView"), "tags");
   assert.equal(harness.evaluate("activeTag"), "идея");
 });
+
+test("checklist parsing toggles markers without changing the rest of the note", async () => {
+  const harness = await load("app");
+  assert.deepEqual(
+    JSON.parse(harness.evaluate('JSON.stringify(flowChecklists.findItems("Shop\\n- [ ] Milk\\n[x] Done\\n  - [X] Eggs").map(({ checked, text }) => ({ checked, text })))')),
+    [
+      { checked: false, text: "Milk" },
+      { checked: true, text: "Done" },
+      { checked: true, text: "Eggs" },
+    ],
+  );
+  assert.equal(
+    harness.evaluate('flowChecklists.toggle("- [ ] Milk", flowChecklists.findItems("- [ ] Milk")[0])'),
+    "- [x] Milk",
+  );
+  assert.equal(harness.evaluate('flowChecklists.pruneEmpty("- [ ] Milk\\n- [ ] ")'), "- [ ] Milk");
+  assert.equal(harness.evaluate('flowChecklists.wordText("- [ ] Milk and eggs")'), "Milk and eggs");
+});
+
+test("checklist items render as toggles and update the note text", async () => {
+  const harness = await load("app");
+  harness.renderNotes([{
+    id: "shopping",
+    text: "Shopping\n- [ ] Milk\n- [x] Eggs",
+    created_at: "2026-12-01T10:00:00Z",
+  }]);
+  const findAll = (element, klass, found = []) => {
+    if (element.className === klass) found.push(element);
+    element.children?.forEach((child) => findAll(child, klass, found));
+    return found;
+  };
+  const toggles = findAll(harness.elements.get("#timeline"), "checklist-toggle");
+  assert.equal(toggles.length, 2);
+  assert.deepEqual(toggles.map((toggle) => toggle.checked), [false, true]);
+  assert.equal(findAll(harness.elements.get("#timeline"), "note-checklist-progress")[0].textContent, "1 of 2 done");
+  toggles[0].listeners.change();
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(harness.evaluate('notes[0].text'), "Shopping\n- [x] Milk\n- [x] Eggs");
+});
+
+test("checklist button and Enter continue items in the composer", async () => {
+  const harness = await load("app");
+  const input = harness.elements.get("#noteInput");
+  input.value = "Shopping";
+  input.selectionStart = input.value.length;
+  input.selectionEnd = input.value.length;
+  harness.elements.get("#addChecklist").listeners.click();
+  assert.equal(input.value, "Shopping\n- [ ] ");
+  const before = harness.calls.filter(({ command }) => command === "create_note").length;
+  input.selectionStart = input.value.length;
+  input.selectionEnd = input.value.length;
+  input.listeners.keydown({
+    key: "Enter", shiftKey: false, metaKey: false, ctrlKey: false,
+    preventDefault() {},
+  });
+  assert.equal(input.value, "Shopping");
+  input.value = "Shopping\n- [ ] Milk";
+  input.selectionStart = input.value.length;
+  input.selectionEnd = input.value.length;
+  input.listeners.keydown({
+    key: "Enter", shiftKey: false, metaKey: false, ctrlKey: false,
+    preventDefault() {},
+  });
+  assert.equal(input.value, "Shopping\n- [ ] Milk\n- [ ] ");
+  assert.equal(harness.calls.filter(({ command }) => command === "create_note").length, before);
+});
+
+test("Quick Capture counts checklist words and prunes empty items on save", async () => {
+  const harness = await load("quick-capture");
+  const input = harness.elements.get("#captureInput");
+  input.value = "- [ ] Milk and eggs\n- [ ] ";
+  input.listeners.input();
+  assert.equal(harness.elements.get("#captureWordCount").textContent, "3 words");
+  await elementsRequestSubmit(harness);
+  assert.equal(harness.calls.find(({ command }) => command === "create_note").args.text, "- [ ] Milk and eggs");
+});
+
+async function elementsRequestSubmit(harness) {
+  await harness.elements.get("#captureForm").requestSubmit();
+}
 
 test("tag rename replaces whole tokens only and validates labels", async () => {
   const harness = await load("app");

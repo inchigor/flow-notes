@@ -1,5 +1,9 @@
 # macOS changelog
 
+## 2.2.2 - 2026-12-09
+
+- Checklists inside notes: `- [ ]` lines render as tickable checkboxes in the timeline, composer, and Quick Capture. Enter adds the next item, and Enter on an empty item ends the list. The note keeps its plain-text format, so JSON/ZIP backups and sync stay compatible with older versions.
+
 ## 2.2.1 - 2026-12-08
 
 - Added a Copy action to each note to copy its text.

@@ -4,6 +4,7 @@ const captureHeader = document.querySelector("#captureHeader");
 const dismissCaptureButton = document.querySelector("#dismissCapture");
 const captureWordCount = document.querySelector("#captureWordCount");
 const saveCaptureButton = document.querySelector("#saveCapture");
+const addChecklistButton = document.querySelector("#addChecklist");
 const captureTagSuggestions = document.querySelector("#captureTagSuggestions");
 
 let isSaving = false;
@@ -11,10 +12,11 @@ let knownTags = [];
 const tagState = { token: null, items: [], active: -1 };
 
 function updateCaptureControls() {
-  const text = captureInput.value.trim();
+  const pruned = globalThis.flowChecklists?.pruneEmpty(captureInput.value) ?? captureInput.value;
+  const text = (globalThis.flowChecklists?.wordText(captureInput.value) ?? captureInput.value).trim();
   const count = text ? text.split(/\s+/u).length : 0;
   captureWordCount.textContent = flowLocale.count(count, "word");
-  saveCaptureButton.disabled = isSaving || !text;
+  saveCaptureButton.disabled = isSaving || !pruned.trim();
 }
 
 function hideCaptureTagSuggestions() {
@@ -205,7 +207,7 @@ async function saveCapture(event) {
     return;
   }
 
-  const text = captureInput.value.trim();
+  const text = (globalThis.flowChecklists?.pruneEmpty(captureInput.value) ?? captureInput.value).trim();
 
   if (!text) {
     await hideCaptureWindow({ clearDraft: true });
@@ -248,6 +250,20 @@ captureInput.addEventListener("input", () => {
   updateCaptureControls();
   updateCaptureTagSuggestions();
 });
+addChecklistButton?.addEventListener("click", () => {
+  if (!globalThis.flowChecklists) return;
+  const next = globalThis.flowChecklists.insertAtCaret(
+    captureInput.value,
+    captureInput.selectionStart ?? captureInput.value.length,
+    captureInput.selectionEnd ?? captureInput.value.length,
+  );
+  captureInput.value = next.text;
+  captureInput.setSelectionRange(next.caret, next.caret);
+  updateCaptureControls();
+  hideCaptureTagSuggestions();
+  captureInput.focus();
+  captureInput.setSelectionRange(next.caret, next.caret);
+});
 captureInput.addEventListener("click", updateCaptureTagSuggestions);
 
 captureHeader.addEventListener("mousedown", (event) => {
@@ -275,6 +291,19 @@ captureInput.addEventListener("keydown", (event) => {
   }
 
   if (event.key === "Enter" && !event.shiftKey) {
+    const next = globalThis.flowChecklists?.continueOnEnter(
+      captureInput.value,
+      captureInput.selectionStart ?? captureInput.value.length,
+      captureInput.selectionEnd ?? captureInput.value.length,
+    );
+    if (next) {
+      event.preventDefault();
+      captureInput.value = next.text;
+      captureInput.setSelectionRange(next.caret, next.caret);
+      updateCaptureControls();
+      hideCaptureTagSuggestions();
+      return;
+    }
     event.preventDefault();
     captureForm.requestSubmit();
   }

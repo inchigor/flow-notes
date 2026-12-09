@@ -113,6 +113,8 @@
     <string name="sync_auth_error">Авторизация Google отменена или завершилась ошибкой</string>
     <string name="take_photo">Снять фото</string>
     <string name="choose_image">Выбрать изображение</string>
+    <string name="add_checklist">Добавить список</string>
+    <string name="checklist_progress">Выполнено %1$d из %2$d</string>
     <string name="open_image">Открыть изображение</string>
     <string name="photo">Фото</string>
     <string name="image_save_error">Не удалось сохранить изображение</string>

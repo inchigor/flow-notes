@@ -18,6 +18,7 @@ const tagsCount = document.querySelector("#tagsCount");
 const tagFilterPanel = document.querySelector("#tagFilterPanel");
 const tagFilterList = document.querySelector("#tagFilterList");
 const saveNoteButton = document.querySelector("#saveNote");
+const addChecklistButton = document.querySelector("#addChecklist");
 const composerWordCount = document.querySelector("#composerWordCount");
 const tagSuggestions = document.querySelector("#tagSuggestions");
 
@@ -132,10 +133,15 @@ function autoGrowTextarea(textarea, maxHeight = 180) {
   textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
 }
 
+function pruneChecklistText(value) {
+  return globalThis.flowChecklists?.pruneEmpty(value) ?? value;
+}
+
 function autoGrowInput() {
   autoGrowTextarea(noteInput, 180);
-  saveNoteButton.disabled = savingImage || !noteInput.value.trim();
-  const text = noteInput.value.trim();
+  const pruned = pruneChecklistText(noteInput.value);
+  saveNoteButton.disabled = savingImage || !pruned.trim();
+  const text = (globalThis.flowChecklists?.wordText(noteInput.value) ?? noteInput.value).trim();
   const count = text ? text.split(/\s+/u).length : 0;
   composerWordCount.textContent = flowLocale.count(count, "word");
 }
@@ -953,13 +959,86 @@ function appendNoteText(element, value, { onTag = null } = {}) {
 
   element.append(document.createTextNode(value.slice(offset)));
 }
+async function toggleChecklist(note, item) {
+  if (selectedIds || !globalThis.flowChecklists) return;
+  const next = globalThis.flowChecklists.toggle(note.text, item);
+  if (!next || next === note.text) return;
+  try {
+    const updated = await updateNote(note.id, { text: next });
+    notes = notes.map((candidate) => candidate.id === updated.id ? updated : candidate);
+  } catch (error) {
+    console.error(error);
+  }
+  renderNotes({ scrollMode: "preserve" });
+}
+
 function createNoteText(note) {
   if (inlineEditingId !== note.id) {
-    const text = document.createElement("p");
-    text.className = "note-text";
-    appendNoteText(text, note.text, { onTag: filterByTag });
-    text.addEventListener("dblclick", () => { if (!selectedIds) startInlineEdit(note); });
-    return text;
+    const items = globalThis.flowChecklists?.findItems(note.text) || [];
+    if (!items.length) {
+      const text = document.createElement("p");
+      text.className = "note-text";
+      appendNoteText(text, note.text, { onTag: filterByTag });
+      text.addEventListener("dblclick", () => { if (!selectedIds) startInlineEdit(note); });
+      return text;
+    }
+
+    const container = document.createElement("div");
+    container.className = "note-text note-checklist-text";
+    const plainLines = [];
+    const flushPlain = () => {
+      if (!plainLines.length) return;
+      const plain = document.createElement("div");
+      plain.className = "note-text-line";
+      appendNoteText(plain, plainLines.join("\n"), { onTag: filterByTag });
+      container.append(plain);
+      plainLines.length = 0;
+    };
+
+    for (const line of globalThis.flowChecklists.lines(note.text)) {
+      if (!line.item) {
+        plainLines.push(line.text);
+        continue;
+      }
+      flushPlain();
+      const checkItem = globalThis.flowChecklists.findItems(
+        note.text.slice(line.start, line.contentEnd),
+      )[0];
+      const row = document.createElement("label");
+      row.className = `checklist-item${line.item.checked ? " done" : ""}`;
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.className = "checklist-toggle";
+      input.checked = line.item.checked;
+      input.disabled = Boolean(selectedIds);
+      input.addEventListener("change", () => {
+        if (checkItem) toggleChecklist(note, {
+          ...checkItem,
+          markerStart: note.text.slice(0, line.start).length + checkItem.markerStart,
+        });
+      });
+      const content = document.createElement("span");
+      content.className = `checklist-content${line.item.checked ? " done" : ""}`;
+      appendNoteText(
+        content,
+        note.text.slice(line.start + line.item.contentStart, line.contentEnd),
+        { onTag: filterByTag },
+      );
+      row.append(input, content);
+      row.addEventListener("dblclick", (event) => event.stopPropagation());
+      container.append(row);
+    }
+    flushPlain();
+
+    const progress = globalThis.flowChecklists.progress(note.text);
+    if (progress) {
+      const progressElement = document.createElement("div");
+      progressElement.className = "note-checklist-progress";
+      progressElement.textContent = t("{done} of {total} done", progress);
+      container.append(progressElement);
+    }
+    container.addEventListener("dblclick", () => { if (!selectedIds) startInlineEdit(note); });
+    return container;
   }
 
   const editor = document.createElement("textarea");
@@ -1073,6 +1152,22 @@ function createNoteText(note) {
       }
       if (event.key === "Escape") {
         event.preventDefault();
+        hideInlineSuggestions();
+        return;
+      }
+    }
+    if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
+      const next = globalThis.flowChecklists?.continueOnEnter(
+        editor.value,
+        editor.selectionStart ?? editor.value.length,
+        editor.selectionEnd ?? editor.value.length,
+      );
+      if (next) {
+        event.preventDefault();
+        event.stopPropagation();
+        editor.value = next.text;
+        editor.setSelectionRange(next.caret, next.caret);
+        autoGrowTextarea(editor, 260);
         hideInlineSuggestions();
         return;
       }
@@ -1275,7 +1370,7 @@ async function loadNotes() {
 async function saveNote(event) {
   event.preventDefault();
 
-  const text = noteInput.value.trim();
+  const text = pruneChecklistText(noteInput.value).trim();
   if (savingImage || !text) {
     return;
   }
@@ -1310,7 +1405,7 @@ function cancelInlineEdit() {
 }
 
 async function saveInlineEdit(note, textarea) {
-  const text = textarea.value.trim();
+  const text = pruneChecklistText(textarea.value).trim();
 
   if (!text && !note.image) {
     return;
@@ -1500,8 +1595,41 @@ noteInput.addEventListener("input", () => {
   updateTagSuggestions();
 });
 
+addChecklistButton?.addEventListener("click", () => {
+  if (!globalThis.flowChecklists) return;
+  const next = globalThis.flowChecklists.insertAtCaret(
+    noteInput.value,
+    noteInput.selectionStart ?? noteInput.value.length,
+    noteInput.selectionEnd ?? noteInput.value.length,
+  );
+  noteInput.value = next.text;
+  noteInput.setSelectionRange(next.caret, next.caret);
+  autoGrowInput();
+  saveDraft();
+  hideTagSuggestions();
+  focusComposer();
+  noteInput.setSelectionRange(next.caret, next.caret);
+});
+
 noteInput.addEventListener("keydown", (event) => {
   if (handleTagSuggestionKeydown(event)) return;
+
+  if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
+    const next = globalThis.flowChecklists?.continueOnEnter(
+      noteInput.value,
+      noteInput.selectionStart ?? noteInput.value.length,
+      noteInput.selectionEnd ?? noteInput.value.length,
+    );
+    if (next) {
+      event.preventDefault();
+      noteInput.value = next.text;
+      noteInput.setSelectionRange(next.caret, next.caret);
+      autoGrowInput();
+      saveDraft();
+      hideTagSuggestions();
+      return;
+    }
+  }
 
   const shouldSave =
     event.key === "Enter" && (event.metaKey || event.ctrlKey || !event.shiftKey);

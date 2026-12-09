@@ -1,6 +1,6 @@
 [package]
 name = "flow-notes"
-version = "2.2.1"
+version = "2.2.2"
 description = "Flow Notes"
 authors = ["Flow Notes"]
 edition = "2021"

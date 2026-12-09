@@ -419,6 +419,55 @@ body {
   text-underline-offset: 0.14em;
 }
 
+.note-checklist-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.note-text-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.checklist-toggle {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 5px 0 0;
+  accent-color: var(--accent-strong);
+  cursor: pointer;
+}
+
+.checklist-toggle:disabled {
+  cursor: default;
+}
+
+.checklist-content {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.checklist-content.done {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.note-checklist-progress {
+  margin-top: 4px;
+  color: var(--muted-soft);
+  font-size: calc(var(--note-text-size) * 0.78);
+  line-height: 1.4;
+}
+
 .note-body {
   min-width: 0;
 }

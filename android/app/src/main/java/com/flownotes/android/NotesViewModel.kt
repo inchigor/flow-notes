@@ -8,6 +8,7 @@ import com.flownotes.android.data.DraftSlot
 import com.flownotes.android.data.ImageBackup
 import com.flownotes.android.data.Note
 import com.flownotes.android.data.NoteJson
+import com.flownotes.android.data.pruneEmptyChecklistItems
 import com.flownotes.android.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,8 +60,9 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun submit(slot: DraftSlot): Boolean = saveMutex.withLock {
         val state = drafts.getValue(slot)
         val draft = state.value
-        if (draft.text.isBlank()) return@withLock false
-        store.create(draft.id, draft.text)
+        val text = pruneEmptyChecklistItems(draft.text)
+        if (text.isBlank()) return@withLock false
+        store.create(draft.id, text)
         updateAfterSave(slot, draft.id, draft.text)
         true
     }
@@ -72,7 +74,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         withContext(Dispatchers.IO) {
             app.images.gate.withLock {
                 val image = requireNotNull(app.contentResolver.openInputStream(uri)).use { app.images.install(it) }
-                store.create(id, draft?.text ?: caption.orEmpty(), image = image)
+                store.create(id, pruneEmptyChecklistItems(draft?.text ?: caption.orEmpty()), image = image)
             }
         }
         if (slot != null && draft != null) updateAfterSave(slot, draft.id, draft.text)
@@ -111,7 +113,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
 
     fun testNotification() = app.reminders.testNotification()
 
-    suspend fun edit(note: Note, text: String) = store.edit(note.id, text)
+    suspend fun edit(note: Note, text: String) = store.edit(note.id, pruneEmptyChecklistItems(text))
     suspend fun editAll(edits: List<Pair<String, String>>) = store.editAll(edits)
     suspend fun favorite(note: Note) = store.favorite(note.id, !note.favorite)
     suspend fun deleteAll(ids: Collection<String>) = app.images.gate.withLock {

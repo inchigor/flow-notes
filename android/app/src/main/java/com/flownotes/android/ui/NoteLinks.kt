@@ -66,7 +66,7 @@ internal fun copyNoteText(context: Context, text: String) {
 }
 
 @Composable
-internal fun NoteText(
+internal fun StyledNoteText(
     text: String,
     linksEnabled: Boolean,
     onOpenLink: (Uri) -> Unit,

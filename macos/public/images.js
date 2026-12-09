@@ -22,7 +22,7 @@
       button.disabled = true;
       onBusy(true);
       try {
-        const note = await image(draft.trim());
+        const note = await image((globalThis.flowChecklists?.pruneEmpty(draft) ?? draft).trim());
         if (note) await onSaved(note, draft);
       } catch {
         onError();

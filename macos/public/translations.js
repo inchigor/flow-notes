@@ -24,6 +24,8 @@ globalThis.flowRussian = {
   "Cut": "Вырезать",
   "Redo": "Повторить",
   "Choose image": "Выбрать изображение",
+  "Add checklist": "Добавить список",
+  "{done} of {total} done": "Выполнено {done} из {total}",
   "Open image": "Открыть изображение",
   "Photo": "Фото",
   "Close": "Закрыть",

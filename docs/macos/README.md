@@ -9,12 +9,12 @@ Flow Notes keeps notes on the device by default and supports optional
 
 ## Download
 
-Download the latest macOS installer from [GitHub Releases](https://github.com/inchigor/flow-notes/releases/tag/macos-v2.2.1).
+Download the latest macOS installer from [GitHub Releases](https://github.com/inchigor/flow-notes/releases/tag/macos-v2.2.2).
 The current release is built for Apple Silicon (arm64).
 
 Quit Flow Notes, open the DMG, and drag Flow Notes into Applications. To update,
 replace the existing app. The app identifier and local data location are
-unchanged in version 2.2.1; replacing the app does not require deleting notes
+unchanged in version 2.2.2; replacing the app does not require deleting notes
 or settings.
 
 The app has an ad-hoc signature. This release has no Apple Developer ID signature or notarization. macOS may show
@@ -27,6 +27,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 - Fast note capture and chronological note stream
 - Light, dark, and system themes
 - Hashtags with clickable filters and autocomplete
+- Checklists inside notes: `- [ ]` items you can tick without opening the editor
 - Quick filters for favorites, photos, reminders, and tags, plus date jump
 - Search, favorites, inline editing, and deletion
 - Photo notes with optional captions: paste, drop, or pick an image, including in Quick Capture

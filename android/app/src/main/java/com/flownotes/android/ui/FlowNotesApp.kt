@@ -112,8 +112,11 @@ import com.flownotes.android.Feed
 import com.flownotes.android.NotesViewModel
 import com.flownotes.android.Page
 import com.flownotes.android.R
+import com.flownotes.android.data.ChecklistItem
 import com.flownotes.android.data.DraftSlot
 import com.flownotes.android.data.Note
+import com.flownotes.android.data.pruneEmptyChecklistItems
+import com.flownotes.android.data.toggleChecklistItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -468,6 +471,16 @@ private fun Timeline(
                                     filterName = TimelineFilter.TAGS.name
                                     activeTag = tag.key
                                 },
+                                onToggleChecklist = { item ->
+                                    scope.launch {
+                                        perform(context, message) {
+                                            val next = toggleChecklistItem(row.value.text, item)
+                                            if (next != null && next != row.value.text) {
+                                                model.edit(row.value, next)
+                                            }
+                                        }
+                                    }
+                                },
                                 onFavorite = {
                                     scope.launch { perform(context, message) { model.favorite(row.value) } }
                                 },
@@ -755,6 +768,7 @@ private fun MessageBubble(
     onStartSelection: () -> Unit,
     onIntentError: () -> Unit,
     onOpenTag: (NoteTag) -> Unit,
+    onToggleChecklist: (ChecklistItem) -> Unit,
     onFavorite: () -> Unit,
     onEdit: () -> Unit,
     onRemind: () -> Unit,
@@ -807,9 +821,11 @@ private fun MessageBubble(
                 if (note.text.isNotBlank()) NoteText(
                     text = note.text,
                     linksEnabled = !selecting,
+                    selecting = selecting,
                     onOpenLink = { uri -> launchNoteIntent(context, browserIntent(uri), onIntentError) },
                     onOpenTag = onOpenTag,
                     onLongPress = openMenu,
+                    onToggleChecklist = onToggleChecklist,
                 )
                 Row(
                     Modifier.fillMaxWidth(),
@@ -934,8 +950,8 @@ private fun Composer(
                 value = field,
                 onValueChange = {
                     if (!saving) {
-                        field = it
-                        onText(it.text)
+                        field = checklistTextChange(field, it)
+                        onText(field.text)
                     }
                 },
                 modifier = Modifier.weight(1f).clip(shape),
@@ -951,10 +967,19 @@ private fun Composer(
                 ),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
+            IconButton(
+                enabled = !saving,
+                onClick = {
+                    field = insertChecklist(field)
+                    onText(field.text)
+                },
+            ) {
+                Icon(painterResource(R.drawable.ic_note_checklist), stringResource(R.string.add_checklist))
+            }
             PhotoActions(onCamera, onGallery, enabled = !saving)
             FilledIconButton(
                 onClick = onSubmit,
-                enabled = field.text.isNotBlank() && !saving,
+                enabled = pruneEmptyChecklistItems(field.text).isNotBlank() && !saving,
                 modifier = Modifier.size(48.dp),
                 shape = CircleShape,
             ) {
@@ -1020,8 +1045,8 @@ private fun DraftCapture(
                 value = field,
                 onValueChange = {
                     if (!saving && !savingImage) {
-                        field = it
-                        model.setDraft(DraftSlot.CAPTURE, it.text)
+                        field = checklistTextChange(field, it)
+                        model.setDraft(DraftSlot.CAPTURE, field.text)
                     }
                 },
                 enabled = !saving && !savingImage,
@@ -1033,6 +1058,16 @@ private fun DraftCapture(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    enabled = !saving && !savingImage,
+                    onClick = {
+                        field = insertChecklist(field)
+                        model.setDraft(DraftSlot.CAPTURE, field.text)
+                        focus.requestFocus()
+                    },
+                ) {
+                    Icon(painterResource(R.drawable.ic_note_checklist), stringResource(R.string.add_checklist))
+                }
                 PhotoActions(onCamera, onGallery, enabled = !saving && !savingImage)
                 Spacer(Modifier.weight(1f))
                 Button(
@@ -1051,7 +1086,7 @@ private fun DraftCapture(
                             }
                         }
                     },
-                    enabled = draft.text.isNotBlank() && !saving && !savingImage,
+                    enabled = pruneEmptyChecklistItems(draft.text).isNotBlank() && !saving && !savingImage,
                 ) { Text(stringResource(R.string.save)) }
             }
         }
@@ -1133,17 +1168,25 @@ private fun EditDialog(
                 }
                 OutlinedTextField(
                     value = field,
-                    onValueChange = { field = it },
+                    onValueChange = { field = checklistTextChange(field, it) },
                     minLines = 3,
                     maxLines = 7,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
+                TextButton(
+                    onClick = { field = insertChecklist(field) },
+                    modifier = Modifier.align(Alignment.Start),
+                ) {
+                    Icon(painterResource(R.drawable.ic_note_checklist), stringResource(R.string.add_checklist))
+                    Text(stringResource(R.string.add_checklist), Modifier.padding(start = 6.dp))
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { onSave(field.text) },
-                enabled = (field.text.isNotBlank() || note.image != null) && field.text.trim() != note.text,
+                enabled = (pruneEmptyChecklistItems(field.text).isNotBlank() || note.image != null) &&
+                    pruneEmptyChecklistItems(field.text).trim() != note.text,
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },

@@ -1,5 +1,11 @@
 # Android changelog
 
+## 2.2.2 - 2026-12-09
+
+- Checklists inside notes: `- [ ]` lines render as tickable checkboxes in the timeline, composer, capture screen, and editor. The Enter key adds the next item, and Enter on an empty item ends the list. The note keeps its plain-text format, so JSON/ZIP backups and sync stay compatible with older versions.
+
+The APK is signed with the existing release key and versionCode 10 installs over 2.2.1 without clearing notes, settings, or the sync vault.
+
 ## 2.2.1 - 2026-12-08
 
 - Added Copy to the note menu.

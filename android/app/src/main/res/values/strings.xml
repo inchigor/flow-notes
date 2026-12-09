@@ -113,6 +113,8 @@
     <string name="sync_auth_error">Google authorization was cancelled or failed</string>
     <string name="take_photo">Take photo</string>
     <string name="choose_image">Choose image</string>
+    <string name="add_checklist">Add checklist</string>
+    <string name="checklist_progress">%1$d of %2$d done</string>
     <string name="open_image">Open image</string>
     <string name="photo">Photo</string>
     <string name="image_save_error">Could not save this image</string>
