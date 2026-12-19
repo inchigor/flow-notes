@@ -47,12 +47,18 @@ private val aboutLinks = listOf(
 )
 
 @Composable
+internal fun appVersionName(): String {
+    val context = LocalContext.current
+    return remember(context) {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    }
+}
+
+@Composable
 internal fun AboutSettings(message: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val version = remember(context) {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-    }
+    val version = appVersionName()
     var guideOpen by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf<AppVersion?>(null) }
@@ -66,7 +72,7 @@ internal fun AboutSettings(message: (String) -> Unit) {
         }
     }
 
-    SettingsGroup(stringResource(R.string.about_title)) {
+    SettingsCard {
         Row(
             Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

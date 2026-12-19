@@ -15,6 +15,17 @@
     <string name="search">Поиск</string>
     <string name="search_hint">Найти заметку</string>
     <string name="settings">Настройки</string>
+    <string name="settings_open_category">Открыть раздел</string>
+    <string name="settings_choose_value">Выбрать вариант</string>
+    <string name="settings_theme">Тема: %1$s</string>
+    <string name="settings_notifications_off">Уведомления отключены</string>
+    <string name="settings_exact">Точно по времени</string>
+    <string name="settings_approximate">Возможны задержки</string>
+    <string name="settings_sync_on">Включена</string>
+    <string name="settings_sync_off">Выключена</string>
+    <string name="settings_sync_paused">Приостановлена</string>
+    <string name="settings_sync_last">%1$s · Последняя: %2$s</string>
+    <string name="settings_data">Импорт и экспорт заметок</string>
     <string name="close">Закрыть</string>
     <string name="back">Назад</string>
     <string name="new_note">Новая заметка</string>

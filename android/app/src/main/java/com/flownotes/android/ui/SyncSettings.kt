@@ -98,7 +98,7 @@ internal fun SyncSettings(manager: SyncManager, message: (String) -> Unit) {
             .addOnFailureListener { authFailed() }
     }
 
-    SettingsGroup(stringResource(R.string.sync_title)) {
+    SettingsCard {
         SettingsDescription(stringResource(R.string.sync_description))
         SettingsDescription(stringResource(
             when {
