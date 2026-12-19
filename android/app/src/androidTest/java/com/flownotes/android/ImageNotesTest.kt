@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.flownotes.android.data.ImageBackup
+import com.flownotes.android.data.Note
 import com.flownotes.android.data.NoteImages
 import com.flownotes.android.data.NoteJson
 import com.flownotes.android.data.NoteStore
@@ -68,6 +69,28 @@ class ImageNotesTest {
             }
         } finally {
             context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun zipAtLimitImportsButOversizedStreamStopsEarlyAndCleansUp() {
+        val root = File(context.cacheDir, "image-backup-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            val photos = NoteImages(File(root, "photos"))
+            val now = System.currentTimeMillis()
+            val notes = listOf(Note("large", "a".repeat(64 * 1024), now, now))
+            val zip = ByteArrayOutputStream().also { ImageBackup.write(it, notes, now, photos) }.toByteArray()
+            val limit = zip.size.toLong()
+            assertEquals(notes, ImageBackup.read(zip.inputStream(), now, photos, root, limit))
+
+            val oversized = (zip + ByteArray(64 * 1024)).inputStream()
+            val error = runCatching { ImageBackup.read(oversized, now, photos, root, limit) }.exceptionOrNull()
+            assertTrue(error is IllegalArgumentException)
+            assertEquals("Backup archive is too large", error?.message)
+            assertTrue(oversized.available() > 0)
+            assertTrue(requireNotNull(root.list()).isEmpty())
+        } finally {
+            root.deleteRecursively()
         }
     }
 

@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.flownotes.android.data.ImportResult
+import com.flownotes.android.data.Note
 import com.flownotes.android.data.NoteJson
 import com.flownotes.android.data.NoteStore
 import com.flownotes.android.data.NotesDatabase
@@ -54,6 +55,17 @@ class NoteStoreTest {
         assertTrue(exported.getJSONObject(1).isNull("remind_at"))
         val decoded = NoteJson.read(encoded.byteInputStream(), now)
         assertEquals(store.snapshot().map { it.id }, decoded.map { it.id })
+    }
+
+    @Test fun overduePendingReminderIsExportedAndFinishedOnImport() {
+        val note = Note("overdue", "Call back", now - 2000, now - 2000, remindAt = now - 1000)
+        val encoded = ByteArrayOutputStream().also { NoteJson.write(it, listOf(note), now) }.toString("UTF-8")
+        assertEquals("2030-01-01T08:59:59.000Z", JSONArray(encoded).getJSONObject(0).getString("remind_at"))
+
+        val restored = NoteJson.read(encoded.byteInputStream(), now).single()
+        assertEquals(note.remindAt, restored.remindAt)
+        assertEquals(now, restored.reminderFinishedAt)
+        assertNull(restored.pendingReminder)
     }
 
     @Test fun readsBackupEnvelopeAndRejectsABrokenFileBeforeImport() = runBlocking {

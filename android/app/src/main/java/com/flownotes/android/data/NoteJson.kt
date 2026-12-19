@@ -81,7 +81,7 @@ object NoteJson {
                     .name("created_at").value(formatTime(note.createdAt))
                     .name("updated_at").value(formatTime(note.updatedAt))
                     .name("favorite").value(if (note.favorite) 1L else 0L)
-                    .name("remind_at").value(note.pendingReminder?.takeIf { it > now }?.let(::formatTime))
+                    .name("remind_at").value(note.pendingReminder?.let(::formatTime))
                 if (withImages && note.image != null) writer.name("image").value(note.image)
                 writer.endObject()
             }

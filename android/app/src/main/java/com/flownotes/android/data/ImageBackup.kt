@@ -14,8 +14,16 @@ import java.util.zip.ZipOutputStream
 internal object ImageBackup {
     private const val METADATA = "notes.json"
     private const val MAX_METADATA = 32 * 1024 * 1024
+    // Budget for the entire ZIP, including headers. Smaller images can share the same space.
+    private const val MAX_ARCHIVE_BYTES = MAX_METADATA + 20L * MAX_IMAGE
 
-    fun read(input: InputStream, now: Long, images: NoteImages, scratch: File): List<Note> {
+    fun read(
+        input: InputStream,
+        now: Long,
+        images: NoteImages,
+        scratch: File,
+        maxArchiveBytes: Long = MAX_ARCHIVE_BYTES,
+    ): List<Note> {
         val buffered = BufferedInputStream(input)
         buffered.mark(4)
         val isZip = buffered.read() == 'P'.code && buffered.read() == 'K'.code &&
@@ -24,7 +32,17 @@ internal object ImageBackup {
         if (!isZip) return NoteJson.read(buffered, now)
         val temp = File.createTempFile("flow-notes-", ".part", scratch)
         try {
-            temp.outputStream().use { buffered.copyTo(it) }
+            temp.outputStream().use { output ->
+                val buffer = ByteArray(32 * 1024)
+                var remaining = minOf(maxArchiveBytes, MAX_ARCHIVE_BYTES)
+                while (true) {
+                    val count = buffered.read(buffer)
+                    if (count < 0) break
+                    require(count <= remaining) { "Backup archive is too large" }
+                    output.write(buffer, 0, count)
+                    remaining -= count
+                }
+            }
             return ZipFile(temp).use { archive ->
                 val entries = archive.entries()
                 require(entries.hasMoreElements())
