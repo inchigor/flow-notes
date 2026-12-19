@@ -97,18 +97,21 @@
       const removeStart = line.start > 0
         ? (line.start >= 2 && text[line.start - 2] === "\r" ? line.start - 2 : line.start - 1)
         : 0;
-      const removeEnd = line.contentEnd < text.length ? line.separatorEnd : line.contentEnd;
+      const removeEnd = line.start === 0 && line.contentEnd < text.length
+        ? line.separatorEnd
+        : line.contentEnd;
       return {
         text: `${text.slice(0, removeStart)}${text.slice(removeEnd)}`,
         caret: removeStart,
       };
     }
-    const inserted = `\n${MARKER}`;
+    const indent = line.text.match(/^[ \t]*/u)?.[0] ?? "";
+    const inserted = `\n${indent}${MARKER}`;
     const from = Math.max(0, Math.min(start, text.length));
     const to = Math.max(from, Math.min(end, text.length));
     return {
-      text: `${text.slice(0, to)}${inserted}${text.slice(to)}`,
-      caret: to + inserted.length,
+      text: `${text.slice(0, from)}${inserted}${text.slice(to)}`,
+      caret: from + inserted.length,
     };
   }
 

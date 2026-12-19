@@ -59,7 +59,7 @@ private fun parseChecklistLine(fullText: String, lineStart: Int, line: String): 
     return ChecklistItem(
         lineStart = lineStart,
         lineEnd = contentEnd,
-        separatorEnd = if (contentEnd < fullText.length) contentEnd + 1 else contentEnd,
+        separatorEnd = fullText.indexOf('\n', contentEnd).let { if (it >= 0) it + 1 else contentEnd },
         markerStart = lineStart + relativeMarkerStart,
         markerIndex = lineStart + relativeMarkerStart + 1,
         contentStart = contentStart,
@@ -102,13 +102,14 @@ internal fun continueChecklistOnEnter(text: String, start: Int, end: Int): Pair<
             line.start >= 2 && text[line.start - 2] == '\r' -> line.start - 2
             else -> line.start - 1
         }
-        val removeEnd = if (line.contentEnd < text.length) line.separatorEnd else line.contentEnd
+        val removeEnd = if (line.start == 0 && line.contentEnd < text.length) line.separatorEnd else line.contentEnd
         return (text.substring(0, removeStart) + text.substring(removeEnd)) to removeStart
     }
     val from = start.coerceIn(0, text.length)
     val to = end.coerceAtLeast(from).coerceAtMost(text.length)
-    val inserted = "\n$CHECKLIST_MARKER"
-    return (text.substring(0, to) + inserted + text.substring(to)) to (to + inserted.length)
+    val indent = line.text.takeWhile { it == ' ' || it == '\t' }
+    val inserted = "\n$indent$CHECKLIST_MARKER"
+    return (text.substring(0, from) + inserted + text.substring(to)) to (from + inserted.length)
 }
 
 internal fun pruneEmptyChecklistItems(text: String): String {

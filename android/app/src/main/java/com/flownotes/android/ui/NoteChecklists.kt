@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +24,6 @@ import com.flownotes.android.R
 import com.flownotes.android.data.ChecklistItem
 import com.flownotes.android.data.checklistItems
 import com.flownotes.android.data.checklistLines
-import com.flownotes.android.data.checklistProgress
 import com.flownotes.android.data.continueChecklistOnEnter
 import com.flownotes.android.data.insertChecklistItem
 
@@ -84,7 +82,10 @@ internal fun NoteText(
             if (plain.isNotEmpty()) add(plain.joinToString("\n"))
         }
     }
-    val progress = remember(text) { checklistProgress(text) }
+    val progress = if (items.isEmpty()) null else com.flownotes.android.data.ChecklistProgress(
+        items.count { it.checked },
+        items.size,
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         blocks.forEach { block ->
@@ -95,16 +96,15 @@ internal fun NoteText(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 24.dp) {
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 48.dp) {
                         Checkbox(
                             checked = block.checked,
                             onCheckedChange = { onToggleChecklist(block) },
                             enabled = !selecting,
-                            modifier = Modifier.size(24.dp),
                         )
                     }
                     Box(
-                        Modifier.weight(1f).padding(top = 2.dp)
+                        Modifier.weight(1f).padding(top = 12.dp)
                             .alpha(if (block.checked) 0.62f else 1f),
                     ) {
                         if (block.text.isNotBlank()) {

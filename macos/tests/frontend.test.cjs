@@ -346,6 +346,18 @@ test("checklist parsing toggles markers without changing the rest of the note", 
   );
   assert.equal(harness.evaluate('flowChecklists.pruneEmpty("- [ ] Milk\\n- [ ] ")'), "- [ ] Milk");
   assert.equal(harness.evaluate('flowChecklists.wordText("- [ ] Milk and eggs")'), "Milk and eggs");
+  assert.deepEqual(
+    JSON.parse(harness.evaluate('JSON.stringify(flowChecklists.continueOnEnter("a\\n- [ ] \\nb", 7, 7))')),
+    { text: "a\nb", caret: 1 },
+  );
+  assert.equal(
+    harness.evaluate('flowChecklists.continueOnEnter("  - [ ] sub", 11, 11).text'),
+    "  - [ ] sub\n  - [ ] ",
+  );
+  assert.equal(
+    harness.evaluate('flowChecklists.continueOnEnter("- [ ] hello world", 6, 11).text'),
+    "- [ ] \n- [ ]  world",
+  );
 });
 
 test("checklist items render as toggles and update the note text", async () => {

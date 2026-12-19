@@ -38,6 +38,8 @@ class NoteChecklistsTest {
         assertEquals("Shopping\n- [ ] " to 15, insertChecklistItem("Shopping", 8, 8))
         assertEquals("- [ ] Milk\n- [ ] " to 17, continueChecklistOnEnter("- [ ] Milk", 10, 10))
         assertEquals("- [ ] Milk" to 10, continueChecklistOnEnter("- [ ] Milk\n- [ ] ", 17, 17))
+        assertEquals("a\nb" to 1, continueChecklistOnEnter("a\n- [ ] \nb", 7, 7))
+        assertEquals("  - [ ] sub\n  - [ ] " to 20, continueChecklistOnEnter("  - [ ] sub", 11, 11))
         assertNull(continueChecklistOnEnter("plain note", 5, 5))
         assertEquals("Shopping\n- [ ] Milk\n- [ ] " to 26, continueChecklistOnEnter("Shopping\n- [ ] Milk", 19, 19))
     }
