@@ -1,5 +1,15 @@
 # Android changelog
 
+## 2.2.4 - 2026-12-19
+
+- Settings is now a short category list (Appearance, Reminders, Sync, Data, About) with current-state summaries; each category opens its own page. All actions are unchanged, and rows have proper accessibility labels and states.
+- The home-screen widget can be configured per instance: System, Light, Dark, or Transparent. Text no longer clips in narrow placements.
+- New app icon: a mint "Cascade" mark of three folded message strokes.
+- ZIP import stops copying at a 512 MiB cap, and JSON export keeps an overdue, unfinished reminder.
+- Checklist markers inside fenced code blocks are treated as plain text.
+
+The APK is signed with the existing release key and versionCode 12 installs over 2.2.3 without clearing notes, settings, or the sync vault.
+
 ## 2.2.3 - 2026-12-19
 
 - Capture without opening the timeline: a home-screen widget and a Quick Settings tile open quick capture directly. Saving returns to your previous screen, and drafts stay local and work offline.

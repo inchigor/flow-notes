@@ -1,5 +1,11 @@
 # macOS changelog
 
+## 2.2.4 - 2026-12-19
+
+- New app icon: a mint "Cascade" mark of three folded message strokes, used by the app, the Dock, and the website.
+- Backup import rejects files over 32 MiB, invalid timestamps, and a favorite value other than 0 or 1, matching Android.
+- Checklist markers inside fenced code blocks are treated as plain text.
+
 ## 2.2.3 - 2026-12-19
 
 - About now includes Star on GitHub and Support development links next to the existing project links.
