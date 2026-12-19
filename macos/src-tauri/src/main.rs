@@ -7,6 +7,7 @@ mod sync;
 use std::{
     collections::{HashMap, HashSet},
     fs,
+    io::Read,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -56,6 +57,7 @@ const DEFAULT_NOTE_TEXT_SIZE: &str = "default";
 const DEFAULT_THEME: &str = "system";
 const AUTOMATIC_BACKUP_FORMAT: &str = "flow-notes-backup";
 const AUTOMATIC_BACKUP_VERSION: u32 = 1;
+const MAX_BACKUP_JSON_BYTES: u64 = 32 * 1024 * 1024;
 const AUTOMATIC_BACKUP_RETENTION: usize = 14;
 const AUTOMATIC_BACKUP_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 const AUTOMATIC_BACKUP_CHECK_INTERVAL: Duration = Duration::from_secs(15 * 60);
@@ -520,10 +522,20 @@ fn validate_backup_notes(notes: &[BackupNote], with_images: bool) -> Result<(), 
         if note.id.trim().is_empty()
             || (note.text.trim().is_empty() && note.image.is_none())
             || note.image.as_ref().is_some_and(|id| !with_images || !images::valid_id(id))
-            || note.created_at.trim().is_empty()
-            || note.updated_at.trim().is_empty()
         {
             return Err("Backup JSON has invalid note data".to_string());
+        }
+        if !matches!(note.favorite, 0 | 1) {
+            return Err("Backup note favorite must be 0 or 1".into());
+        }
+        for (field, value) in [
+            ("created_at", Some(note.created_at.as_str())),
+            ("updated_at", Some(note.updated_at.as_str())),
+            ("remind_at", note.remind_at.as_deref()),
+        ] {
+            if value.is_some_and(|time| DateTime::parse_from_rfc3339(time).is_err()) {
+                return Err(format!("Backup note {field} must be an RFC3339 timestamp"));
+            }
         }
     }
 
@@ -538,15 +550,28 @@ fn export_notes_to_path(db: &Connection, path: &Path) -> Result<usize, String> {
     Ok(notes.len())
 }
 
+fn read_backup_json(reader: impl Read) -> Result<Vec<u8>, String> {
+    let mut contents = Vec::new();
+    reader
+        .take(MAX_BACKUP_JSON_BYTES + 1)
+        .read_to_end(&mut contents)
+        .map_err(|error| error.to_string())?;
+    if contents.len() as u64 > MAX_BACKUP_JSON_BYTES {
+        return Err("Backup JSON exceeds the 32 MiB limit".into());
+    }
+    Ok(contents)
+}
+
 fn import_notes_from_path(db: &mut Connection, path: &Path) -> Result<ImportResult, String> {
-    let contents = fs::read_to_string(path).map_err(|error| error.to_string())?;
+    let file = fs::File::open(path).map_err(|error| error.to_string())?;
+    let contents = read_backup_json(file)?;
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum LegacyImport {
         Notes(Vec<BackupNote>),
         Backup(AutomaticBackupFile),
     }
-    let notes = match serde_json::from_str(&contents).map_err(|error| format!("Malformed backup JSON: {error}"))? {
+    let notes = match serde_json::from_slice(&contents).map_err(|error| format!("Malformed backup JSON: {error}"))? {
         LegacyImport::Notes(notes) => notes,
         LegacyImport::Backup(backup) if backup.version == 1 && backup.format == AUTOMATIC_BACKUP_FORMAT => backup.notes,
         _ => return Err("Invalid backup format".into()),
@@ -577,7 +602,7 @@ fn import_backup_notes(db: &mut Connection, notes: Vec<BackupNote>) -> Result<Im
                     note.text,
                     note.created_at,
                     note.updated_at,
-                    if note.favorite == 0 { 0 } else { 1 },
+                    note.favorite,
                     note.remind_at,
                     note.image
                 ])
@@ -2071,6 +2096,48 @@ mod tests {
         assert_eq!(parsed[0].favorite, 1);
 
         fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn backup_json_reader_accepts_the_limit_and_stops_one_byte_beyond_it() {
+        let exact = std::io::repeat(b' ').take(MAX_BACKUP_JSON_BYTES);
+        assert_eq!(read_backup_json(exact).unwrap().len() as u64, MAX_BACKUP_JSON_BYTES);
+
+        let mut oversized = std::io::repeat(b' ').take(MAX_BACKUP_JSON_BYTES + 2);
+        assert!(read_backup_json(&mut oversized).unwrap_err().contains("32 MiB"));
+        assert_eq!(oversized.limit(), 1);
+    }
+
+    fn portable_backup_notes() -> Vec<BackupNote> {
+        serde_json::from_str(include_str!("../../../shared/fixtures/notes.json")).unwrap()
+    }
+
+    #[test]
+    fn backup_accepts_valid_timestamps_and_optional_reminder() {
+        let mut notes = portable_backup_notes();
+        notes[1].remind_at = None;
+        validate_backup_notes(&notes, false).unwrap();
+    }
+
+    #[test]
+    fn backup_rejects_invalid_timestamps() {
+        for field in ["created_at", "updated_at", "remind_at"] {
+            let mut notes = portable_backup_notes();
+            let note = &mut notes[1];
+            match field {
+                "created_at" => note.created_at = "2026-02-30T12:00:00Z".into(),
+                "updated_at" => note.updated_at = "2026-05-27T12:00:00".into(),
+                _ => note.remind_at = Some("tomorrow".into()),
+            }
+            assert!(validate_backup_notes(&notes, false).unwrap_err().contains(field));
+        }
+    }
+
+    #[test]
+    fn backup_rejects_invalid_favorite() {
+        let mut notes = portable_backup_notes();
+        notes[1].favorite = 42;
+        assert!(validate_backup_notes(&notes, false).unwrap_err().contains("favorite"));
     }
 
     #[test]
