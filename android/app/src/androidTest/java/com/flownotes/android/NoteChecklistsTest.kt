@@ -26,6 +26,29 @@ class NoteChecklistsTest {
         assertEquals(3, checklistProgress(text)?.total)
     }
 
+    @Test fun treatsFencedExamplesAsPlainTextAndResumesAfterTheFence() {
+        val block = "  ```markdown\r\n- [ ] example\r\n[x] done\r\n- [ ] \r\n  ```"
+        val text = "$block\r\n- [ ] \r\n- [ ] example"
+        val items = checklistItems(text)
+        assertEquals(listOf("", "example"), items.map { it.text })
+        assertEquals(0, checklistProgress(text)?.done)
+        assertEquals(2, checklistProgress(text)?.total)
+        assertEquals("$block\r\n- [ ] example", pruneEmptyChecklistItems(text))
+        assertNull(toggleChecklistItem(text, items[1].copy(markerStart = text.indexOf('['))))
+        assertEquals("$block\r\n- [ ] \r\n- [x] example", toggleChecklistItem(text, items[1]))
+        val inside = text.indexOf("example")
+        assertNull(continueChecklistOnEnter(text, inside, inside))
+        assertEquals("$text\n- [ ] ", continueChecklistOnEnter(text, text.length, text.length)?.first)
+    }
+
+    @Test fun unclosedFenceProtectsChecklistExamplesThroughTheLastLine() {
+        val text = "```\n- [ ] example\n- [ ] "
+        assertEquals(0, checklistItems(text).size)
+        assertNull(checklistProgress(text))
+        assertEquals(text, pruneEmptyChecklistItems(text))
+        assertNull(continueChecklistOnEnter(text, text.length, text.length))
+    }
+
     @Test fun togglesOnlyTheMarkerCharacter() {
         val text = "Shopping\n- [ ] Milk\n- [x] Eggs"
         val first = checklistItems(text)[0]

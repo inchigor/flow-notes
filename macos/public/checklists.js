@@ -19,17 +19,20 @@
   function splitLines(text) {
     const result = [];
     let start = 0;
+    let inFence = false;
     while (true) {
       const newline = text.indexOf("\n", start);
       const contentEnd = newline < 0 ? text.length : (newline > start && text[newline - 1] === "\r" ? newline - 1 : newline);
       const separatorEnd = newline < 0 ? text.length : newline + 1;
       const lineText = text.slice(start, contentEnd);
+      const isFence = lineText.trimStart().startsWith("```");
+      if (isFence) inFence = !inFence;
       result.push({
         start,
         contentEnd,
         separatorEnd,
         text: lineText,
-        item: parseLine(lineText),
+        item: isFence || inFence ? null : parseLine(lineText),
       });
       if (newline < 0) break;
       start = separatorEnd;

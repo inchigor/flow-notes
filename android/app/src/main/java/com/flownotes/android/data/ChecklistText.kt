@@ -28,6 +28,7 @@ private val checklistLinePattern = Regex("""^([ \t]*)(?:-[ \t]+)?\[([ xX])\](?:[
 internal fun checklistLines(text: String): List<ChecklistLine> {
     val result = mutableListOf<ChecklistLine>()
     var start = 0
+    var inFence = false
     while (true) {
         val newline = text.indexOf('\n', start)
         val contentEnd = when {
@@ -37,7 +38,10 @@ internal fun checklistLines(text: String): List<ChecklistLine> {
         }
         val separatorEnd = if (newline < 0) text.length else newline + 1
         val lineText = text.substring(start, contentEnd)
-        result += ChecklistLine(start, contentEnd, separatorEnd, lineText, parseChecklistLine(text, start, lineText))
+        val isFence = lineText.trimStart().startsWith("```")
+        if (isFence) inFence = !inFence
+        val item = if (isFence || inFence) null else parseChecklistLine(text, start, lineText)
+        result += ChecklistLine(start, contentEnd, separatorEnd, lineText, item)
         if (newline < 0) break
         start = separatorEnd
         if (start == text.length) {

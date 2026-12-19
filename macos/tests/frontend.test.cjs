@@ -360,6 +360,29 @@ test("checklist parsing toggles markers without changing the rest of the note", 
   );
 });
 
+test("checklists treat fenced examples as plain text and resume after the fence", async () => {
+  const checks = (await load("app")).evaluate("flowChecklists");
+  const block = "  ```markdown\r\n- [ ] example\r\n[x] done\r\n- [ ] \r\n  ```";
+  const text = `${block}\r\n- [ ] \r\n- [ ] example`;
+  const items = checks.findItems(text);
+  assert.deepEqual(Array.from(items, (item) => item.text), ["", "example"]);
+  assert.deepEqual({ ...checks.progress(text) }, { done: 0, total: 2 });
+  assert.equal(checks.pruneEmpty(text), `${block}\r\n- [ ] example`);
+  assert.equal(checks.toggle(text, text.indexOf("[")), null);
+  assert.equal(checks.toggle(text, items[1]), `${block}\r\n- [ ] \r\n- [x] example`);
+  assert.equal(checks.continueOnEnter(text, text.indexOf("example")), null);
+  assert.equal(checks.continueOnEnter(text, text.length).text, `${text}\n- [ ] `);
+});
+
+test("an unclosed fence protects checklist examples through the last line", async () => {
+  const checks = (await load("app")).evaluate("flowChecklists");
+  const text = "```\n- [ ] example\n- [ ] ";
+  assert.equal(checks.findItems(text).length, 0);
+  assert.equal(checks.progress(text), null);
+  assert.equal(checks.pruneEmpty(text), text);
+  assert.equal(checks.continueOnEnter(text, text.length), null);
+});
+
 test("checklist items render as toggles and update the note text", async () => {
   const harness = await load("app");
   harness.renderNotes([{
