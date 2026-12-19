@@ -127,6 +127,9 @@
     <string name="add_checklist">Добавить список</string>
     <string name="capture_tile_label">Новая заметка</string>
     <string name="capture_widget_description">Открыть быстрый захват, чтобы сохранить заметку</string>
+    <string name="capture_widget_subtitle">Быстрый ввод</string>
+    <string name="capture_widget_appearance">Оформление виджета</string>
+    <string name="capture_widget_transparent">Прозрачная</string>
     <string name="about_star">Поставить звезду на GitHub</string>
     <string name="about_support">Поддержать разработку</string>
     <string name="checklist_progress">Выполнено %1$d из %2$d</string>
