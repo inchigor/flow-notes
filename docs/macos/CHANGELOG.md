@@ -1,5 +1,9 @@
 # macOS changelog
 
+## 2.2.3 - 2026-12-19
+
+- About now includes Star on GitHub and Support development links next to the existing project links.
+
 ## 2.2.2 - 2026-12-09
 
 - Checklists inside notes: `- [ ]` lines render as tickable checkboxes in the timeline, composer, and Quick Capture. Enter adds the next item, and Enter on an empty item ends the list. The note keeps its plain-text format, so JSON/ZIP backups and sync stay compatible with older versions.

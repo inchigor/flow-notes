@@ -8,6 +8,8 @@
     issues: repository + "/issues/new",
     privacy: website + "privacy/",
     license: repository + "/blob/main/LICENSE",
+    star: repository,
+    support: "https://inchigor.com/support/",
   };
   const versionLabel = document.querySelector("#aboutVersion");
   const guide = document.querySelector("#aboutGuide");

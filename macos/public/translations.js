@@ -9,6 +9,8 @@ globalThis.flowRussian = {
   "Report an issue": "Сообщить о проблеме",
   "Privacy policy": "Политика конфиденциальности",
   "MIT license": "Лицензия MIT",
+  "Star on GitHub": "Поставить звезду на GitHub",
+  "Support development": "Поддержать разработку",
   "Check for updates": "Проверить обновления",
   "Open release": "Открыть релиз",
   "Checking for updates…": "Проверяем обновления…",

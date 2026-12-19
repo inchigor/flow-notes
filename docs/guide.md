@@ -12,6 +12,7 @@ The guide is also available offline from **Settings → About → User guide** o
 | --- | --- |
 | Write a note | Use the composer below the timeline. On macOS, Enter saves and Shift+Enter starts a new line. |
 | Make a checklist | Use the list button in the composer or Quick Capture, or type `- [ ]` at the start of a line. Press Enter to add the next item; Enter on an empty item ends the list. Click or tap a checkbox to mark it done. |
+| Capture from the home screen (Android) | Add the Flow Notes widget to the home screen or the New note tile to Quick Settings. Both open quick capture directly; saving keeps your previous draft and works offline. |
 | Save a photo | On macOS, paste with ⌘V, drag an image into the app, or use the file picker. On Android, take a photo, choose from the gallery, or share an image to Flow Notes. A caption is optional. Tap or click the thumbnail to view the original. |
 | Open Quick Capture | On macOS, use the Flow Notes menu or the shortcut shown in Settings. You can paste, drop, or pick a photo there. Turn off hiding on focus loss if the panel closes while dragging from Finder. On Android, long-press the launcher icon and choose **New note**. |
 | Organize with tags and filters | Write tags such as `#idea` or `#работа` directly in a note. Start typing `#` to see suggestions; press Tab or select one to insert it. Select a tag to show notes with that tag. The Photos, Reminders, and Tags filters can be combined with search. |
@@ -29,6 +30,7 @@ Clients on 2.0.0 exchange text notes. Photo notes and captions require 2.1 or la
 | --- | --- |
 | Написать заметку | Введите текст в поле под лентой. На macOS нажмите Enter для сохранения или Shift+Enter для новой строки. |
 | Сделать список покупок | Нажмите кнопку списка в поле ввода или в быстром захвате либо начните строку с `- [ ]`. Enter добавляет следующий пункт, Enter на пустом пункте завершает список. Отметка ставится нажатием на чекбокс. |
+| Захватить заметку с домашнего экрана (Android) | Добавьте виджет Flow Notes на домашний экран или плитку «Новая заметка» в быстрые настройки. Оба открывают быстрый захват напрямую, черновик сохраняется локально и работает офлайн. |
 | Сохранить фото | На macOS вставьте изображение через ⌘V, перетащите его в окно или выберите в файловом диалоге. На Android сделайте снимок, выберите фото из галереи или отправьте его в Flow Notes через «Поделиться». Подпись необязательна. Нажмите миниатюру, чтобы открыть оригинал. |
 | Открыть быструю запись | На macOS используйте меню Flow Notes или сочетание из настроек. В окно можно вставить, перетащить или выбрать фото. Если окно закрывается при переходе к Finder, отключите скрытие при потере фокуса. На Android удерживайте значок Flow Notes и выберите **Новая заметка**. |
 | Упорядочить заметки тегами и фильтрами | Пишите теги вроде `#идея` или `#работа` прямо в тексте. Начните вводить `#`, чтобы увидеть подсказки; вставьте тег клавишей Tab или нажатием. Нажмите на тег, чтобы показать заметки с ним. Фильтры «Фото», «Напоминания» и «Теги» сочетаются с поиском. |

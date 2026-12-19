@@ -1,5 +1,12 @@
 # Android changelog
 
+## 2.2.3 - 2026-12-19
+
+- Capture without opening the timeline: a home-screen widget and a Quick Settings tile open quick capture directly. Saving returns to your previous screen, and drafts stay local and work offline.
+- About now includes Star on GitHub and Support development links.
+
+The APK is signed with the existing release key and versionCode 11 installs over 2.2.2 without clearing notes, settings, or the sync vault.
+
 ## 2.2.2 - 2026-12-09
 
 - Checklists inside notes: `- [ ]` lines render as tickable checkboxes in the timeline, composer, capture screen, and editor. The Enter key adds the next item, and Enter on an empty item ends the list. The note keeps its plain-text format, so JSON/ZIP backups and sync stay compatible with older versions.

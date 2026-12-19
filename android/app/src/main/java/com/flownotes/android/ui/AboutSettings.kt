@@ -42,6 +42,8 @@ private val aboutLinks = listOf(
     R.string.about_issues to "$FLOW_NOTES_REPOSITORY/issues/new",
     R.string.about_privacy to "${WEBSITE}privacy/",
     R.string.about_license to "$FLOW_NOTES_REPOSITORY/blob/main/LICENSE",
+    R.string.about_star to FLOW_NOTES_REPOSITORY,
+    R.string.about_support to "https://inchigor.com/support/",
 )
 
 @Composable
